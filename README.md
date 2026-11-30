@@ -332,19 +332,29 @@ exception handlers. A minimal example for QEMU's `virt` machine is
   isn't target timing.
 - A runner that controls one physical board must be used with `--jobs 1`.
 
-### Calling C from a Monarch test
+## Testing linked C code
 
 A Rust `#[monarch_test]` can exercise C code linked into the test binary.
-Compile the C source in `build.rs` with the `cc` crate, then declare the C
-function in Rust and call it from the test. For a bare-metal build, compile
-the C source for the target as freestanding code and link it into the
-Monarch test image.
+Compile the C source in `build.rs` with the `cc` crate. If your package
+has a library target, declare the C functions in the library so its native
+link dependency is carried into the test. For a library named `my_crate`,
+add the declaration to `src/lib.rs`:
+
+```rust
+unsafe extern "C" {
+    pub fn clamp_altitude(ft: i32) -> i32;
+}
+```
+
+Import the function in a test target configured with `harness = false` as
+shown in the quick start:
 
 ```rust
 use monarch_test::prelude::*;
+use my_crate::clamp_altitude;
 
-unsafe extern "C" {
-    fn clamp_altitude(ft: i32) -> i32;
+fn main() {
+    monarch_test::main()
 }
 
 #[monarch_test(req = ["LLR-ALT-1"], test_type = Robustness, method = LowLevel)]
@@ -354,13 +364,18 @@ fn clamps_out_of_range() {
 }
 ```
 
-The demo exercised the same C source on the host and on a bare-metal AArch64
-image in QEMU. The QEMU run booted once per test and recorded a failed check
-for a planted arithmetic defect, a crash for a trap, and a timeout for a hang.
-A separate test marked with `expect_crash` passed when it trapped.
+A package without a library target can put the `extern "C"` declaration
+directly in the test file and omit the `my_crate` import. For a bare-metal
+build, compile the C source for the target as freestanding code and link it
+into the Monarch test image.
 
-Using Monarch to test C or C++ is outside its qualified scope.
-[Tool Operational Requirements, §1.4](docs/qualification/TOR.md#14-excluded-from-qualification)
+In a proof of concept, the same C source ran on the host and on a bare-metal
+AArch64 image in QEMU. The QEMU run booted once per test and recorded a
+failed check for a planted arithmetic defect, a crash for a trap, and a
+timeout for a hang. A test marked with `expect_crash` passed when it trapped.
+
+Using Monarch to test C or C++ is outside its qualified scope
+([TOR §1.4](docs/qualification/TOR.md#14-excluded-from-qualification)).
 
 ## Per-test coverage profiles
 
