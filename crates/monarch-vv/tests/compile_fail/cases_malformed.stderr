@@ -1,0 +1,5 @@
+error: monarch: expected parentheses; expected `#[cases(name = (value, ...) with (param = value, ...), ...)]` (TOR-MON-252)
+ --> tests/compile_fail/cases_malformed.rs:4:13
+  |
+4 | #[cases(a = 1)]
+  |             ^

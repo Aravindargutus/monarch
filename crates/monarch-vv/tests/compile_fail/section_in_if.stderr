@@ -1,0 +1,5 @@
+error: monarch: `section!` must be a statement directly in the test function body or directly in another section's body (TOR-MON-032)
+ --> tests/compile_fail/section_in_if.rs:6:9
+  |
+6 |         section!("a", {});
+  |         ^^^^^^^

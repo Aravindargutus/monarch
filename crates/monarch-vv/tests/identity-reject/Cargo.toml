@@ -1,0 +1,11 @@
+# Built by tests/identity.rs; must fail to build (TOR-MON-038).
+[package]
+name = "identity-reject"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+monarch-test = { path = "../../../monarch-test" }
+
+[workspace]

@@ -1,0 +1,11 @@
+[package]
+name = "monarch-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Types shared by the Monarch host runtime and target agent; no_std"
+
+[dependencies]
+linkme = { workspace = true }
+serde = { workspace = true }

@@ -1,0 +1,5 @@
+error: monarch: the function carries more than one `#[types]` attribute (TOR-MON-235)
+ --> tests/compile_fail/types_twice.rs:5:1
+  |
+5 | #[types(i32)]
+  | ^

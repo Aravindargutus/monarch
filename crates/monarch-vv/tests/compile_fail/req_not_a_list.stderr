@@ -1,0 +1,5 @@
+error: monarch: `req` must be a list of string literals, for example `req = ["ID-1"]` (TOR-MON-253)
+ --> tests/compile_fail/req_not_a_list.rs:3:22
+  |
+3 | #[monarch_test(req = "R-1", test_type = Normal, method = LowLevel)]
+  |                      ^^^^^

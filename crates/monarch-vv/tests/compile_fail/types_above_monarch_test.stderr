@@ -1,0 +1,7 @@
+error: monarch: `#[types]` must be placed below `#[monarch_test]` (TOR-MON-250)
+ --> tests/compile_fail/types_above_monarch_test.rs:3:1
+  |
+3 | #[types(u8)]
+  | ^^^^^^^^^^^^
+  |
+  = note: this error originates in the attribute macro `types` (in Nightly builds, run with -Z macro-backtrace for more info)

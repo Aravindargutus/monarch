@@ -1,0 +1,5 @@
+error: monarch: `coupling` must contain at least one identifier (TOR-MON-017)
+ --> tests/compile_fail/coupling_empty_list.rs:3:81
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Normal, method = LowLevel, coupling = [])]
+  |                                                                                 ^^

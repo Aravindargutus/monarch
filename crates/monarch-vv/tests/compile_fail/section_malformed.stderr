@@ -1,0 +1,5 @@
+error: monarch: expected `section!("name", { ... })` (TOR-MON-252)
+ --> tests/compile_fail/section_malformed.rs:5:14
+  |
+5 |     section!(name, {});
+  |              ^^^^

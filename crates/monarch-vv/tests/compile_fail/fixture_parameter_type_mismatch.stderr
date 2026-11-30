@@ -1,0 +1,5 @@
+error: monarch: with `fixture`, the first parameter must have type `&mut F` (TOR-MON-180)
+  --> tests/compile_fail/fixture_parameter_type_mismatch.rs:11:6
+   |
+11 | fn t(_f: &F) {}
+   |      ^^

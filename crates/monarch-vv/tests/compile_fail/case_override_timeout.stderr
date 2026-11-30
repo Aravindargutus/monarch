@@ -1,0 +1,5 @@
+error: monarch: `timeout_ms` cannot be overridden per case (TOR-MON-028)
+ --> tests/compile_fail/case_override_timeout.rs:4:23
+  |
+4 | #[cases(a = (1) with (timeout_ms = 10))]
+  |                       ^^^^^^^^^^

@@ -1,0 +1,5 @@
+error: monarch: `#[monarch_test]` cannot be applied to a generic function (an argument of type `impl Trait`) (TOR-MON-019)
+ --> tests/compile_fail/generic_impl_trait_arg.rs:5:10
+  |
+5 | fn t(_x: impl Copy) {}
+  |          ^^^^

@@ -1,0 +1,5 @@
+error: monarch: `expect_stderr` must be a string literal with text other than whitespace (TOR-MON-220)
+ --> tests/compile_fail/expect_stderr_blank.rs:3:111
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Robustness, method = LowLevel, expect_crash = true, expect_stderr = "  ")]
+  |                                                                                                               ^^^^

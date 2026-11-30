@@ -1,0 +1,17 @@
+# A minimal user project for TOR-MON-246: a harness = false test target run by
+# cargo-nextest. Outside the workspace so `cargo test` does not run its failing test.
+[package]
+name = "monarch-nextest-sample"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+monarch-test = { path = "../../monarch-test" }
+
+[[test]]
+name = "sample"
+path = "tests/sample.rs"
+harness = false

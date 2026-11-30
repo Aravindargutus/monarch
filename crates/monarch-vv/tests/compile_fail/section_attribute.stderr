@@ -1,0 +1,5 @@
+error: monarch: a `section!` statement cannot carry an attribute; a section is part of every build of its test (TOR-MON-039)
+ --> tests/compile_fail/section_attribute.rs:5:5
+  |
+5 |     #[cfg(any())]
+  |     ^

@@ -1,0 +1,7 @@
+error: monarch: `check_contains!` takes two arguments (TOR-MON-254)
+ --> tests/compile_fail/contains_wrong_arity.rs:5:5
+  |
+5 |     check_contains!(vec![1]);
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `check_contains` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,5 @@
+error: monarch: requirement identifier `R 1` contains whitespace or a comma (TOR-MON-014)
+ --> tests/compile_fail/req_contains_space.rs:3:23
+  |
+3 | #[monarch_test(req = ["R 1"], test_type = Normal, method = LowLevel)]
+  |                       ^^^^^

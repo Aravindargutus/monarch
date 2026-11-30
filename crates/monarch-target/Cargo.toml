@@ -1,0 +1,15 @@
+[package]
+name = "monarch-target"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Target agent of the Monarch DO-178C test framework; no_std, no allocator"
+
+[features]
+# Defines the `#[panic_handler]`. Leave it off when the board support package
+# has its own, and call `monarch_target::panicked` from that.
+panic-handler = []
+
+[dependencies]
+monarch-core = { workspace = true }

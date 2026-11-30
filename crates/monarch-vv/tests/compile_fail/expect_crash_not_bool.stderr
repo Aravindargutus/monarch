@@ -1,0 +1,5 @@
+error: monarch: `expect_crash` must be `true` or `false` (TOR-MON-220)
+ --> tests/compile_fail/expect_crash_not_bool.rs:3:89
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Robustness, method = LowLevel, expect_crash = "yes")]
+  |                                                                                         ^^^^^

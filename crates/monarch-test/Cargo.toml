@@ -1,0 +1,20 @@
+[package]
+name = "monarch-test"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "DO-178C test framework for Rust — compile-time requirement traceability"
+
+[features]
+default = ["host"]
+# Tests run on the host, each in its own process.
+host = ["dep:monarch-runner"]
+# Tests run on a target without the standard library (TOR §26).
+target = ["dep:monarch-target"]
+
+[dependencies]
+monarch-macros = { workspace = true }
+monarch-core = { workspace = true }
+monarch-runner = { workspace = true, optional = true }
+monarch-target = { workspace = true, optional = true }

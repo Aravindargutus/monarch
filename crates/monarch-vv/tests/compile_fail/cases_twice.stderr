@@ -1,0 +1,5 @@
+error: monarch: the function carries more than one `#[cases]` attribute (TOR-MON-029)
+ --> tests/compile_fail/cases_twice.rs:5:1
+  |
+5 | #[cases(b = (2))]
+  | ^

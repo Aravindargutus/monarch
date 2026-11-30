@@ -1,0 +1,5 @@
+error: monarch: `#[monarch_test]` cannot be applied to a generic function without `#[types]` (TOR-MON-019)
+ --> tests/compile_fail/generic_fn.rs:4:5
+  |
+4 | fn t<T>() {}
+  |     ^

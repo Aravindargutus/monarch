@@ -1,0 +1,5 @@
+error: monarch: `#[types]` lists no type (TOR-MON-235)
+ --> tests/compile_fail/types_empty.rs:4:1
+  |
+4 | #[types()]
+  | ^

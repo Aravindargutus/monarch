@@ -1,0 +1,5 @@
+error: monarch: a test function with parameters needs a `#[cases]` attribute (TOR-MON-027)
+ --> tests/compile_fail/params_without_cases.rs:4:6
+  |
+4 | fn t(_x: i32) {}
+  |      ^^

@@ -1,0 +1,5 @@
+error: monarch: section name is empty or whitespace-only (TOR-MON-034)
+ --> tests/compile_fail/section_name_empty.rs:5:14
+  |
+5 |     section!("", {});
+  |              ^^

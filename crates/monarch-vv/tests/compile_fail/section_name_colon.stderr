@@ -1,0 +1,11 @@
+error: monarch: section name contains `:`, which separates the parts of a test identity (TOR-MON-034)
+ --> tests/compile_fail/section_name_colon.rs:6:14
+  |
+6 |     section!("a:", {
+  |              ^^^^
+
+error: monarch: section name contains `:`, which separates the parts of a test identity (TOR-MON-034)
+  --> tests/compile_fail/section_name_colon.rs:10:18
+   |
+10 |         section!(":b", {});
+   |                  ^^^^

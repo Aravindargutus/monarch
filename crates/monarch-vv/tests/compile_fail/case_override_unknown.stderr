@@ -1,0 +1,5 @@
+error: monarch: unknown parameter `reqs`; expected one of `req`, `test_type`, `method`, `coupling`, `test_cases` (TOR-MON-028)
+ --> tests/compile_fail/case_override_unknown.rs:4:23
+  |
+4 | #[cases(a = (1) with (reqs = ["R-2"]))]
+  |                       ^^^^

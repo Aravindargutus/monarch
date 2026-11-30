@@ -1,0 +1,1019 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Aravindargutus/monarch/schema/monarch-result-1.schema.json",
+  "title": "monarch-result/1: one line of a Monarch results file",
+  "description": "Machine-readable form of TOR Appendix A. Every line of a results file validates against this schema (TOR-MON-078).",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/header"
+    },
+    {
+      "$ref": "#/$defs/test"
+    },
+    {
+      "$ref": "#/$defs/coverage"
+    },
+    {
+      "$ref": "#/$defs/test_case"
+    },
+    {
+      "$ref": "#/$defs/coupling"
+    },
+    {
+      "$ref": "#/$defs/summary"
+    }
+  ],
+  "$defs": {
+    "text": {
+      "type": "string"
+    },
+    "nonblank": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "identifiers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nonblank"
+      }
+    },
+    "status": {
+      "enum": [
+        "pass",
+        "fail",
+        "panic",
+        "timeout",
+        "crash"
+      ]
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pass",
+        "fail",
+        "panic",
+        "timeout",
+        "crash"
+      ],
+      "properties": {
+        "pass": {
+          "$ref": "#/$defs/count"
+        },
+        "fail": {
+          "$ref": "#/$defs/count"
+        },
+        "panic": {
+          "$ref": "#/$defs/count"
+        },
+        "timeout": {
+          "$ref": "#/$defs/count"
+        },
+        "crash": {
+          "$ref": "#/$defs/count"
+        }
+      }
+    },
+    "stream": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "truncated"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 65536
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "file",
+        "line",
+        "expression",
+        "passed"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "check",
+            "verify",
+            "near",
+            "rel",
+            "ulps",
+            "panics",
+            "fail"
+          ]
+        },
+        "file": {
+          "$ref": "#/$defs/text"
+        },
+        "line": {
+          "$ref": "#/$defs/count"
+        },
+        "expression": {
+          "$ref": "#/$defs/text"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "comparison": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operator",
+            "lhs",
+            "rhs"
+          ],
+          "properties": {
+            "operator": {
+              "enum": [
+                "==",
+                "!=",
+                "<",
+                "<=",
+                ">",
+                ">=",
+                "contains",
+                "str_contains",
+                "matches"
+              ]
+            },
+            "lhs": {
+              "$ref": "#/$defs/text"
+            },
+            "rhs": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "near": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "a",
+            "b",
+            "tolerance",
+            "difference"
+          ],
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/text"
+            },
+            "b": {
+              "$ref": "#/$defs/text"
+            },
+            "tolerance": {
+              "$ref": "#/$defs/text"
+            },
+            "difference": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "panic_message": {
+          "$ref": "#/$defs/text"
+        },
+        "message": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "near",
+                  "rel",
+                  "ulps"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "near"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "near"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "fail"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "message"
+            ],
+            "properties": {
+              "passed": {
+                "const": false
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "message"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "panics"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "panic_message"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expression",
+        "value"
+      ],
+      "properties": {
+        "expression": {
+          "$ref": "#/$defs/text"
+        },
+        "value": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "disposition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "explanation",
+        "reviewer",
+        "date"
+      ],
+      "properties": {
+        "explanation": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "reviewer": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "problem_report": {
+          "$ref": "#/$defs/nonblank"
+        }
+      }
+    },
+    "coverage_profile": {
+      "description": "TOR-MON-294 to 298, 303: the test's child's own profile and the outcome of collecting it",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "state",
+        "exited",
+        "other_files",
+        "fork_free"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}/[0-9]+\\.profraw$"
+        },
+        "state": {
+          "enum": [
+            "collected",
+            "absent",
+            "unreadable"
+          ]
+        },
+        "exited": {
+          "type": "boolean"
+        },
+        "other_files": {
+          "$ref": "#/$defs/count"
+        },
+        "fork_free": {
+          "type": "boolean"
+        },
+        "bytes": {
+          "$ref": "#/$defs/count"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "reason": {
+          "$ref": "#/$defs/nonblank"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "collected"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "bytes",
+              "sha256"
+            ],
+            "not": {
+              "required": [
+                "reason"
+              ]
+            }
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "bytes"
+                  ]
+                },
+                {
+                  "required": [
+                    "sha256"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "unreadable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "reason"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record",
+        "schema",
+        "monarch_version",
+        "rustc_version",
+        "target",
+        "host_os",
+        "mode",
+        "started_utc",
+        "registered_tests",
+        "executable",
+        "inputs",
+        "operator",
+        "revision"
+      ],
+      "properties": {
+        "record": {
+          "const": "header"
+        },
+        "schema": {
+          "const": "monarch-result/1"
+        },
+        "monarch_version": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "rustc_version": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "target": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "host_os": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "mode": {
+          "enum": [
+            "development",
+            "formal"
+          ]
+        },
+        "config_id": {
+          "$ref": "#/$defs/text"
+        },
+        "environment": {
+          "$ref": "#/$defs/text"
+        },
+        "started_utc": {
+          "$ref": "#/$defs/utc"
+        },
+        "registered_tests": {
+          "$ref": "#/$defs/count"
+        },
+        "executable": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "$ref": "#/$defs/nonblank"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "path",
+              "bytes",
+              "sha256"
+            ],
+            "properties": {
+              "role": {
+                "enum": [
+                  "requirements",
+                  "test_cases",
+                  "couplings",
+                  "dispositions",
+                  "artifact"
+                ]
+              },
+              "path": {
+                "$ref": "#/$defs/nonblank"
+              },
+              "bytes": {
+                "$ref": "#/$defs/count"
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        },
+        "operator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "source"
+          ],
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/nonblank"
+            },
+            "source": {
+              "enum": [
+                "option",
+                "github_actor",
+                "os_user"
+              ]
+            }
+          }
+        },
+        "revision": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "available"
+          ],
+          "properties": {
+            "available": {
+              "type": "boolean"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{7,64}$"
+            },
+            "modified": {
+              "type": "boolean"
+            }
+          },
+          "if": {
+            "properties": {
+              "available": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "commit",
+              "modified"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "commit"
+                  ]
+                },
+                {
+                  "required": [
+                    "modified"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "github": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "repository",
+            "workflow",
+            "run_id",
+            "run_attempt",
+            "ref",
+            "sha",
+            "actor"
+          ],
+          "properties": {
+            "repository": {
+              "type": "string"
+            },
+            "workflow": {
+              "type": "string"
+            },
+            "run_id": {
+              "type": "string"
+            },
+            "run_attempt": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "sha": {
+              "type": "string"
+            },
+            "actor": {
+              "type": "string"
+            }
+          }
+        },
+        "execution": {
+          "description": "Where the tests executed (TOR-MON-282, 284).",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "host"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "runner",
+                "target",
+                "host_executable"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "target"
+                },
+                "runner": {
+                  "$ref": "#/$defs/nonblank"
+                },
+                "target": {
+                  "$ref": "#/$defs/nonblank"
+                },
+                "host_executable": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "path",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "path": {
+                      "$ref": "#/$defs/nonblank"
+                    },
+                    "sha256": {
+                      "$ref": "#/$defs/sha256"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "coverage_profiles": {
+          "description": "TOR-MON-300: present only with --coverage-profiles",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "directory"
+          ],
+          "properties": {
+            "directory": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record",
+        "id",
+        "file",
+        "line",
+        "requirements",
+        "test_type",
+        "method",
+        "coupling",
+        "test_cases",
+        "tags",
+        "expect_crash",
+        "timeout_ms",
+        "status",
+        "duration_ms",
+        "checks",
+        "captures",
+        "stdout",
+        "stderr"
+      ],
+      "properties": {
+        "record": {
+          "const": "test"
+        },
+        "id": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "file": {
+          "$ref": "#/$defs/text"
+        },
+        "line": {
+          "$ref": "#/$defs/count"
+        },
+        "requirements": {
+          "$ref": "#/$defs/identifiers",
+          "minItems": 1
+        },
+        "test_type": {
+          "enum": [
+            "normal",
+            "robustness"
+          ]
+        },
+        "method": {
+          "enum": [
+            "hsi",
+            "swi",
+            "low_level"
+          ]
+        },
+        "coupling": {
+          "$ref": "#/$defs/identifiers"
+        },
+        "test_cases": {
+          "$ref": "#/$defs/identifiers"
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600000
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "duration_ms": {
+          "$ref": "#/$defs/count"
+        },
+        "message": {
+          "$ref": "#/$defs/text"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        },
+        "captures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/capture"
+          }
+        },
+        "stdout": {
+          "$ref": "#/$defs/stream"
+        },
+        "stderr": {
+          "$ref": "#/$defs/stream"
+        },
+        "disposition": {
+          "$ref": "#/$defs/disposition"
+        },
+        "tags": {
+          "$ref": "#/$defs/identifiers"
+        },
+        "expect_crash": {
+          "type": "boolean"
+        },
+        "expect_stderr": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "coverage_profile": {
+          "$ref": "#/$defs/coverage_profile"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "panic",
+                      "timeout",
+                      "crash"
+                    ]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "expect_crash": {
+                    "const": true
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "message"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "message"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "pass"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "disposition"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "listing": {
+      "type": "object",
+      "required": [
+        "record",
+        "tests",
+        "counts"
+      ],
+      "properties": {
+        "tests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonblank"
+          }
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        }
+      }
+    },
+    "coverage": {
+      "$ref": "#/$defs/listing",
+      "required": [
+        "requirement"
+      ],
+      "properties": {
+        "record": {
+          "const": "coverage"
+        },
+        "requirement": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "tests": true,
+        "counts": true
+      },
+      "additionalProperties": false
+    },
+    "test_case": {
+      "$ref": "#/$defs/listing",
+      "required": [
+        "test_case"
+      ],
+      "properties": {
+        "record": {
+          "const": "test_case"
+        },
+        "test_case": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "tests": true,
+        "counts": true
+      },
+      "additionalProperties": false
+    },
+    "coupling": {
+      "$ref": "#/$defs/listing",
+      "required": [
+        "coupling"
+      ],
+      "properties": {
+        "record": {
+          "const": "coupling"
+        },
+        "coupling": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "tests": true,
+        "counts": true
+      },
+      "additionalProperties": false
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record",
+        "executed",
+        "counts",
+        "not_executed",
+        "complete",
+        "unexplained",
+        "unused_dispositions",
+        "verdict",
+        "finished_utc"
+      ],
+      "properties": {
+        "record": {
+          "const": "summary"
+        },
+        "executed": {
+          "$ref": "#/$defs/count"
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "not_executed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonblank"
+          }
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "unexplained": {
+          "$ref": "#/$defs/count"
+        },
+        "unused_dispositions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonblank"
+          }
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "fail"
+          ]
+        },
+        "finished_utc": {
+          "$ref": "#/$defs/utc"
+        },
+        "coverage_profiles": {
+          "description": "TOR-MON-301: present only with --coverage-profiles",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "collected",
+            "absent",
+            "unreadable"
+          ],
+          "properties": {
+            "collected": {
+              "$ref": "#/$defs/count"
+            },
+            "absent": {
+              "$ref": "#/$defs/count"
+            },
+            "unreadable": {
+              "$ref": "#/$defs/count"
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "not_executed": {
+            "maxItems": 0
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "complete": {
+            "const": true
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "complete": {
+            "const": false
+          }
+        }
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "utc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    }
+  }
+}

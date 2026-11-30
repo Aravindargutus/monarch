@@ -1,0 +1,22 @@
+# Weekly update proposals. Every one arrives as a pull request and needs a
+# review: for actions, check the new commit hash matches the release.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      cargo-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: pip
+    directory: /scripts
+    schedule:
+      interval: weekly

@@ -1,0 +1,7 @@
+error: monarch: `assert_near!` takes three arguments: a, b, tolerance (TOR-MON-254)
+ --> tests/compile_fail/near_wrong_arity.rs:5:5
+  |
+5 |     assert_near!(1.0, 2.0);
+  |     ^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `assert_near` (in Nightly builds, run with -Z macro-backtrace for more info)

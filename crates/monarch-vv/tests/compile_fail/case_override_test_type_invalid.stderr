@@ -1,0 +1,5 @@
+error: monarch: `test_type` must be `Normal` or `Robustness` (TOR-MON-015, applied by TOR-MON-026)
+ --> tests/compile_fail/case_override_test_type_invalid.rs:4:35
+  |
+4 | #[cases(a = (1) with (test_type = Nominal))]
+  |                                   ^^^^^^^

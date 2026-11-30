@@ -1,0 +1,5 @@
+error: monarch: `test_cases` must contain at least one identifier (TOR-MON-120)
+ --> tests/compile_fail/test_cases_empty_list.rs:3:83
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Normal, method = LowLevel, test_cases = [])]
+  |                                                                                   ^^

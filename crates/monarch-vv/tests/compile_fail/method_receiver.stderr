@@ -1,0 +1,11 @@
+error: monarch: `#[monarch_test]` cannot be applied to a method; it applies only to free functions (TOR-MON-019)
+ --> tests/compile_fail/method_receiver.rs:7:10
+  |
+7 |     fn t(&self) {}
+  |          ^
+
+error: monarch: a test function with parameters needs a `#[cases]` attribute (TOR-MON-027)
+ --> tests/compile_fail/method_receiver.rs:7:10
+  |
+7 |     fn t(&self) {}
+  |          ^

@@ -1,0 +1,7 @@
+error: monarch: missing required parameter `test_type`; expected `Normal` or `Robustness` (TOR-MON-015)
+ --> tests/compile_fail/test_type_absent.rs:3:1
+  |
+3 | #[monarch_test(req = ["R-1"], method = LowLevel)]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the attribute macro `monarch_test` (in Nightly builds, run with -Z macro-backtrace for more info)

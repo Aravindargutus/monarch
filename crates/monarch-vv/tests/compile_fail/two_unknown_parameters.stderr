@@ -1,0 +1,11 @@
+error: monarch: unknown parameter `owner`; expected one of `req`, `test_type`, `method`, `coupling`, `test_cases`, `timeout_ms`, `fixture`, `tags`, `expect_crash`, `expect_stderr` (TOR-MON-010)
+ --> tests/compile_fail/two_unknown_parameters.rs:3:70
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Normal, method = LowLevel, owner = "x", priority = 1)]
+  |                                                                      ^^^^^
+
+error: monarch: unknown parameter `priority`; expected one of `req`, `test_type`, `method`, `coupling`, `test_cases`, `timeout_ms`, `fixture`, `tags`, `expect_crash`, `expect_stderr` (TOR-MON-010)
+ --> tests/compile_fail/two_unknown_parameters.rs:3:83
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Normal, method = LowLevel, owner = "x", priority = 1)]
+  |                                                                                   ^^^^^^^^

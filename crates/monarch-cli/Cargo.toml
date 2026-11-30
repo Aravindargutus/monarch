@@ -1,0 +1,14 @@
+[package]
+name = "monarch-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The monarch command: runs Monarch tests on a target (TOR §26)"
+
+[[bin]]
+name = "monarch"
+path = "src/main.rs"
+
+[dependencies]
+monarch-runner = { workspace = true }

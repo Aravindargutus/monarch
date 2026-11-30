@@ -1,0 +1,8 @@
+# Pinned to match Butterfly. A qualified test framework must be rebuildable
+# from archived inputs.
+[toolchain]
+channel = "1.97.1"
+components = ["rustfmt", "clippy"]
+# The V&V suite builds a bare-metal image to verify target execution (TOR §26).
+targets = ["aarch64-unknown-none-softfloat"]
+profile = "minimal"

@@ -1,0 +1,67 @@
+# Operational V&V on x86_64 Linux (TOR §3), producing a results record
+# (DO-330 §10.3.4). Manual trigger only: each run uses Actions minutes.
+name: V&V Linux x86_64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the commit under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: |
+          # GitHub-hosted images provide rustup. A runner without it is not
+          # given one by an unverified script. Use an image with rustup.
+          if ! command -v rustup >/dev/null; then
+            echo "::error::rustup is not installed on this runner; run on an image that provides it"
+            exit 1
+          fi
+          rustup toolchain install
+          rustc --version
+          rustc -vV | grep host
+
+      - name: Install cargo-nextest for the runner compatibility case
+        run: cargo install --locked --version 0.9.152 cargo-nextest
+
+      - name: Install QEMU for the target-execution cases (TOR §26)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-arm
+          qemu-system-aarch64 --version
+
+      - name: Install the pinned Python dependencies
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r scripts/requirements.txt
+
+      - name: Self-test the TOR tooling (scripts/tor.py)
+        # The lint rules and render errors that keep the TOR consistent are
+        # checked on their own, apart from the operational V&V the results
+        # record counts.
+        run: .venv/bin/python -I scripts/test_tor.py
+
+      - name: Run the V&V suite and write the results record
+        run: |
+          # The note must be true for where this actually runs (act sets ACT).
+          if [ -n "${ACT:-}" ]; then
+            note="local run of this workflow with act on the developer machine; container architecture $(uname -m), possibly emulated; not a GitHub-hosted runner"
+          else
+            note="GitHub-hosted runner, image ${ImageOS:-unknown} ${ImageVersion:-unknown}, native $(uname -m)"
+          fi
+          .venv/bin/python -I scripts/qualify.py --environment-note "$note"
+
+      - name: Upload the results record
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vv-results-linux-x86_64
+          path: docs/qualification/vv-results/*x86_64*
+          if-no-files-found: error

@@ -1,0 +1,5 @@
+error: monarch: `tags` must contain at least one identifier (TOR-MON-201)
+ --> tests/compile_fail/tags_empty_list.rs:3:77
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Normal, method = LowLevel, tags = [])]
+  |                                                                             ^^

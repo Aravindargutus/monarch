@@ -1,0 +1,5 @@
+error: monarch: `#[monarch_test]` cannot be applied to a function that returns a value; the return type must be `()` (TOR-MON-019)
+ --> tests/compile_fail/returns_result.rs:4:11
+  |
+4 | fn t() -> Result<(), String> { Ok(()) }
+  |           ^^^^^^

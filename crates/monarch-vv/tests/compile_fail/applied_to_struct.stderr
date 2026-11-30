@@ -1,0 +1,5 @@
+error: monarch: `#[monarch_test]` applies only to a free function (TOR-MON-019)
+ --> tests/compile_fail/applied_to_struct.rs:4:1
+  |
+4 | struct S;
+  | ^^^^^^

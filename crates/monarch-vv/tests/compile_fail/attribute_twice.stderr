@@ -1,0 +1,5 @@
+error: monarch: `#[monarch_test]` cannot be applied to a function more than once (TOR-MON-019)
+ --> tests/compile_fail/attribute_twice.rs:4:1
+  |
+4 | #[monarch_test(req = ["R-1"], test_type = Normal, method = LowLevel)]
+  | ^

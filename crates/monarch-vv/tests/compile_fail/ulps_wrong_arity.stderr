@@ -1,0 +1,7 @@
+error: monarch: `assert_ulps!` takes three arguments (TOR-MON-254)
+ --> tests/compile_fail/ulps_wrong_arity.rs:5:5
+  |
+5 |     assert_ulps!(1.0);
+  |     ^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `assert_ulps` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,5 @@
+error: monarch: `tags` must be a list of string literals, for example `tags = ["ID-1"]` (TOR-MON-253)
+ --> tests/compile_fail/tags_not_a_list.rs:3:77
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Normal, method = LowLevel, tags = "quick")]
+  |                                                                             ^^^^^^^

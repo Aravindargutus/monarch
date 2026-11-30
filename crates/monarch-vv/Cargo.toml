@@ -1,0 +1,21 @@
+[package]
+name = "monarch-vv"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Operational verification suite for the Monarch test harness"
+publish = false
+
+[dependencies]
+monarch-test = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true }
+
+[dev-dependencies]
+roxmltree = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+jsonschema = { version = "0.63.2", default-features = false }
+trybuild = { workspace = true }

@@ -1,0 +1,5 @@
+error: monarch: `method` must be `Hsi` or `Swi` or `LowLevel` (TOR-MON-016, applied by TOR-MON-026)
+ --> tests/compile_fail/case_override_method_invalid.rs:4:32
+  |
+4 | #[cases(a = (1) with (method = Unit))]
+  |                                ^^^^

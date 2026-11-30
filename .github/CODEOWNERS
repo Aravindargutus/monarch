@@ -1,0 +1,12 @@
+# Changes here alter what CI runs, how Monarch is qualified, or what it
+# depends on, so they need the maintainer's review.
+/.github/                 @Aravindargutus
+/scripts/                 @Aravindargutus
+/requirements/            @Aravindargutus
+/docs/qualification/      @Aravindargutus
+/Cargo.lock               @Aravindargutus
+/Cargo.toml               @Aravindargutus
+/deny.toml                @Aravindargutus
+/rust-toolchain.toml      @Aravindargutus
+/SECURITY.md              @Aravindargutus
+/LICENSE-*                @Aravindargutus

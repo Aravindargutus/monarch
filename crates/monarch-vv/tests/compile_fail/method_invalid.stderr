@@ -1,0 +1,5 @@
+error: monarch: `method` must be `Hsi` or `Swi` or `LowLevel` (TOR-MON-016)
+ --> tests/compile_fail/method_invalid.rs:3:60
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Normal, method = Unit)]
+  |                                                            ^^^^

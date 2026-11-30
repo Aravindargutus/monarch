@@ -1,0 +1,5 @@
+error: monarch: `test_cases` must contain at least one identifier (TOR-MON-120, applied by TOR-MON-026)
+ --> tests/compile_fail/case_override_test_cases_empty.rs:4:36
+  |
+4 | #[cases(a = (1) with (test_cases = []))]
+  |                                    ^^

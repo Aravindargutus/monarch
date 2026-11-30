@@ -1,0 +1,5 @@
+error: monarch: type `std::num::NonZeroU8` contains `::`; import it and list its name (TOR-MON-235)
+ --> tests/compile_fail/types_path.rs:4:13
+  |
+4 | #[types(u8, std::num::NonZeroU8)]
+  |             ^^^

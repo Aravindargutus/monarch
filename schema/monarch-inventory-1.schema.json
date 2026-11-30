@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Aravindargutus/monarch/schema/monarch-inventory-1.schema.json",
+  "title": "monarch-inventory/1: one line of a Monarch inventory file",
+  "description": "Machine-readable form of TOR Appendix B. Every line of an inventory file validates against this schema (TOR-MON-129).",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/header"
+    },
+    {
+      "$ref": "#/$defs/registered"
+    }
+  ],
+  "$defs": {
+    "nonblank": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "identifiers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nonblank"
+      }
+    },
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record",
+        "schema",
+        "monarch_version",
+        "rustc_version",
+        "target",
+        "host_os",
+        "registered_tests"
+      ],
+      "properties": {
+        "record": {
+          "const": "header"
+        },
+        "schema": {
+          "const": "monarch-inventory/1"
+        },
+        "monarch_version": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "rustc_version": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "target": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "host_os": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "registered_tests": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "registered": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record",
+        "id",
+        "file",
+        "line",
+        "requirements",
+        "test_type",
+        "method",
+        "coupling",
+        "test_cases",
+        "tags",
+        "expect_crash",
+        "timeout_ms"
+      ],
+      "properties": {
+        "record": {
+          "const": "registered"
+        },
+        "id": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "requirements": {
+          "$ref": "#/$defs/identifiers",
+          "minItems": 1
+        },
+        "test_type": {
+          "enum": [
+            "normal",
+            "robustness"
+          ]
+        },
+        "method": {
+          "enum": [
+            "hsi",
+            "swi",
+            "low_level"
+          ]
+        },
+        "coupling": {
+          "$ref": "#/$defs/identifiers"
+        },
+        "test_cases": {
+          "$ref": "#/$defs/identifiers"
+        },
+        "timeout_ms": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600000
+            }
+          ]
+        },
+        "tags": {
+          "$ref": "#/$defs/identifiers"
+        },
+        "expect_crash": {
+          "type": "boolean"
+        },
+        "expect_stderr": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    }
+  }
+}

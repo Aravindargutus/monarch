@@ -1,0 +1,7 @@
+use monarch_test::prelude::*;
+
+#[monarch_test(req = ["R-1"], test_type = Normal, method = LowLevel)]
+#[types()]
+fn t<T>() {}
+
+fn main() {}

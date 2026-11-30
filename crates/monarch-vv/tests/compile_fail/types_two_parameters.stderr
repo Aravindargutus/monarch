@@ -1,0 +1,5 @@
+error: monarch: a function with `#[types]` must have exactly one generic parameter, a type parameter (TOR-MON-235)
+ --> tests/compile_fail/types_two_parameters.rs:5:5
+  |
+5 | fn t<T, U>() {}
+  |     ^

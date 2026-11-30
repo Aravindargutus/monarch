@@ -1,0 +1,7 @@
+error: monarch: `expect_stderr` requires `expect_crash = true` (TOR-MON-220)
+ --> tests/compile_fail/expect_stderr_without_crash.rs:3:1
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Robustness, method = LowLevel, expect_stderr = "fatal")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the attribute macro `monarch_test` (in Nightly builds, run with -Z macro-backtrace for more info)

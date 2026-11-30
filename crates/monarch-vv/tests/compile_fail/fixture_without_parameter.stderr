@@ -1,0 +1,5 @@
+error: monarch: with `fixture`, the function must take `&mut F` as its first parameter (TOR-MON-180)
+  --> tests/compile_fail/fixture_without_parameter.rs:11:4
+   |
+11 | fn t() {}
+   |    ^

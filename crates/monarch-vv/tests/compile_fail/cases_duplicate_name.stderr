@@ -1,0 +1,5 @@
+error: monarch: another case is already named `a` (TOR-MON-022)
+ --> tests/compile_fail/cases_duplicate_name.rs:4:18
+  |
+4 | #[cases(a = (1), a = (2))]
+  |                  ^

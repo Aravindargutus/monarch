@@ -1,0 +1,5 @@
+error: monarch: case `a` supplies 1 value(s) but the function has 2 parameter(s) (TOR-MON-024)
+ --> tests/compile_fail/cases_too_few_values.rs:4:13
+  |
+4 | #[cases(a = (1))]
+  |             ^^^

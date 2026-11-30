@@ -1,0 +1,5 @@
+error: monarch: `test_type` must be `Normal` or `Robustness` (TOR-MON-015)
+ --> tests/compile_fail/test_type_invalid.rs:3:43
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Nominal, method = LowLevel)]
+  |                                           ^^^^^^^

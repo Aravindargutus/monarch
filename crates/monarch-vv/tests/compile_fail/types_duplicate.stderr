@@ -1,0 +1,5 @@
+error: monarch: type `u8` is listed more than once (TOR-MON-235)
+ --> tests/compile_fail/types_duplicate.rs:4:13
+  |
+4 | #[types(u8, u8)]
+  |             ^^

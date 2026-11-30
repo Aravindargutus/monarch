@@ -1,0 +1,16 @@
+/target
+**/*.rs.bk
+*.swp
+*.swo
+.DS_Store
+__pycache__/
+.venv/
+*.profraw
+crates/monarch-vv/*/target/
+
+# Built by crates/monarch-vv/tests/identity.rs
+crates/monarch-vv/tests/identity-reject/Cargo.lock
+
+# Core dumps from fixture tests that crash on purpose (Linux)
+crates/monarch-vv/core
+crates/monarch-vv/core.*

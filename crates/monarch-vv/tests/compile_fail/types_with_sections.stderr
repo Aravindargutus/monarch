@@ -1,0 +1,5 @@
+error: monarch: a function with `#[types]` cannot contain `section!` (TOR-MON-235)
+ --> tests/compile_fail/types_with_sections.rs:6:14
+  |
+6 |     section!("s", {});
+  |              ^^^

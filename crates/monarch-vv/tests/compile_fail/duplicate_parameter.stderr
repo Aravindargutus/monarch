@@ -1,0 +1,5 @@
+error: monarch: parameter `req` is given more than once (TOR-MON-010)
+ --> tests/compile_fail/duplicate_parameter.rs:3:31
+  |
+3 | #[monarch_test(req = ["R-1"], req = ["R-2"], test_type = Normal, method = LowLevel)]
+  |                               ^^^

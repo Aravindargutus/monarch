@@ -1,0 +1,34 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/monarch-test",
+    "crates/monarch-core",
+    "crates/monarch-target",
+    "crates/monarch-cli",
+    "crates/monarch-macros",
+    "crates/monarch-runner",
+    "crates/monarch-vv",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Aravindargutus/monarch"
+
+[workspace.dependencies]
+monarch-test = { path = "crates/monarch-test" }
+monarch-macros = { path = "crates/monarch-macros" }
+monarch-runner = { path = "crates/monarch-runner" }
+monarch-core = { path = "crates/monarch-core" }
+monarch-target = { path = "crates/monarch-target" }
+serde = { version = "1.0", default-features = false, features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.11.2"
+libc = "0.2.191"
+roxmltree = "0.21.2"
+linkme = "0.3.38"
+proc-macro2 = "1.0"
+quote = "1.0"
+syn = { version = "2.0", features = ["full", "visit"] }
+trybuild = "1.0.125"

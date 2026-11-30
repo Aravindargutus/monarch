@@ -1,0 +1,7 @@
+error: monarch: `check_str_contains!` takes two arguments (TOR-MON-254)
+ --> tests/compile_fail/str_contains_wrong_arity.rs:5:5
+  |
+5 |     check_str_contains!("a", "b", "c");
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `check_str_contains` (in Nightly builds, run with -Z macro-backtrace for more info)

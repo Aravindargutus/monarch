@@ -1,0 +1,26 @@
+# Test image for the target-execution V&V cases (TOR §26). Built for
+# aarch64-unknown-none-softfloat and run under QEMU's virt machine. Kept
+# outside the workspace so it is never built for the host.
+[package]
+name = "monarch-target-fixture"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "target-fixture"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+monarch-test = { path = "../../monarch-test", default-features = false, features = ["target"] }
+monarch-target = { path = "../../monarch-target", features = ["panic-handler"] }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+
+[workspace]

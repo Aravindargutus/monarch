@@ -1,0 +1,5 @@
+error: monarch: `fixture` must name a type that implements `monarch_test::Fixture` (TOR-MON-180)
+ --> tests/compile_fail/fixture_not_a_path.rs:3:80
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Normal, method = LowLevel, fixture = 5)]
+  |                                                                                ^

@@ -1,0 +1,14 @@
+# Must not compile: assert_panics! in a test built for a target (TOR-MON-266).
+[package]
+name = "monarch-target-reject"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+monarch-test = { path = "../../monarch-test", default-features = false, features = ["target"] }
+
+[workspace]

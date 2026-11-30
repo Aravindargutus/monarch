@@ -1,0 +1,5 @@
+error: monarch: parameter `method` is given more than once (TOR-MON-028)
+ --> tests/compile_fail/case_override_duplicate.rs:4:37
+  |
+4 | #[cases(a = (1) with (method = Swi, method = Hsi))]
+  |                                     ^^^^^^

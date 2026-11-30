@@ -1,0 +1,5 @@
+error: monarch: `timeout_ms` must be an integer literal from 1 to 3600000 (TOR-MON-018)
+ --> tests/compile_fail/timeout_too_large.rs:3:83
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Normal, method = LowLevel, timeout_ms = 3600001)]
+  |                                                                                   ^^^^^^^

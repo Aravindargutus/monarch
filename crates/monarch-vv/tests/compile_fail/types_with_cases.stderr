@@ -1,0 +1,5 @@
+error: monarch: a function with `#[types]` cannot also carry `#[cases]` (TOR-MON-235)
+ --> tests/compile_fail/types_with_cases.rs:5:1
+  |
+5 | #[cases(a = (1))]
+  | ^

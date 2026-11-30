@@ -1,0 +1,7 @@
+error: monarch: `assert_rel!` takes three arguments (TOR-MON-254)
+ --> tests/compile_fail/rel_wrong_arity.rs:5:5
+  |
+5 |     assert_rel!(1.0, 2.0, 0.1, 0.2);
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `assert_rel` (in Nightly builds, run with -Z macro-backtrace for more info)

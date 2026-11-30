@@ -1,0 +1,45 @@
+# cargo-deny: run `cargo deny check` before each release and before merging any
+# change to Cargo.lock. Install with `cargo install cargo-deny --locked`.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every RustSec advisory, including unmaintained and yanked crates, is an
+# error. Fix it by updating the crate; add an `ignore` entry only with a
+# written reason.
+version = 2
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+# Every licence a dependency may use. All are permissive and compatible with
+# Monarch's MIT OR Apache-2.0. A new licence appearing is an error until
+# reviewed.
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+# Monarch's own crates depend on each other by path with no version, which
+# counts as a wildcard. Fine in the repository; before publishing to
+# crates.io, give each internal dependency a `version` and make this "deny".
+wildcards = "warn"
+allow-wildcard-paths = true
+
+[sources]
+# Crates come from crates.io only: no git dependencies, no other registries.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

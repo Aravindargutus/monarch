@@ -1,0 +1,7 @@
+error: monarch: `section!` is only valid inside a function annotated with `#[monarch_test]`, as a statement of its body or of another section's body (TOR-MON-251)
+ --> tests/compile_fail/section_outside_test.rs:4:5
+  |
+4 |     section!("s", {});
+  |     ^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `section` (in Nightly builds, run with -Z macro-backtrace for more info)

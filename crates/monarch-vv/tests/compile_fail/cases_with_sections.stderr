@@ -1,0 +1,5 @@
+error: monarch: a function with `#[cases]` cannot contain `section!` (TOR-MON-036)
+ --> tests/compile_fail/cases_with_sections.rs:6:14
+  |
+6 |     section!("s", {});
+  |              ^^^

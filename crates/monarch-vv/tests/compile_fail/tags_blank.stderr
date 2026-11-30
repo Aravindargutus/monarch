@@ -1,0 +1,5 @@
+error: monarch: tag identifier is empty or whitespace-only (TOR-MON-201)
+ --> tests/compile_fail/tags_blank.rs:3:87
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Normal, method = LowLevel, tags = ["quick", " "])]
+  |                                                                                       ^^^

@@ -1,0 +1,5 @@
+error: monarch: `req` elements must be string literals (TOR-MON-253)
+ --> tests/compile_fail/req_element_not_string.rs:3:30
+  |
+3 | #[monarch_test(req = ["R-1", 7], test_type = Normal, method = LowLevel)]
+  |                              ^

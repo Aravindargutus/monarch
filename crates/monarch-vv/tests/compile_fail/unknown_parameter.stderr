@@ -1,0 +1,5 @@
+error: monarch: unknown parameter `reqs`; expected one of `req`, `test_type`, `method`, `coupling`, `test_cases`, `timeout_ms`, `fixture`, `tags`, `expect_crash`, `expect_stderr` (TOR-MON-010)
+ --> tests/compile_fail/unknown_parameter.rs:3:70
+  |
+3 | #[monarch_test(req = ["R-1"], test_type = Normal, method = LowLevel, reqs = ["R-2"])]
+  |                                                                      ^^^^
