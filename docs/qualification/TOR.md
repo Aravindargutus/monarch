@@ -1430,7 +1430,7 @@ counters of code outside the test's own behaviour (TOR-MON-294, 295).
 Rationale: A reviewer must be able to reproduce a formal run.
 Parent: SN-8
 Verification: test — determinism/repeat_run_identical, determinism/repeat_run_identical_with_coverage_profiles, determinism/repeat_run_identical_with_collected_profiles, target/evidence_repeat_run_identical
-Status: proposed
+Status: implemented
 
 ---
 
@@ -2734,7 +2734,7 @@ cannot be asked to run into a configuration error instead of a failed
 test environment.
 Parent: SN-27
 Verification: test — target/ready_line, target/command_longer_than_target_accepts, target/evidence_command_length
-Status: proposed
+Status: implemented
 
 ---
 
@@ -2817,7 +2817,7 @@ Rationale: One start per test isolates tests from each other on the
 target, as a process does on the host.
 Parent: SN-27
 Verification: test — target/one_start_per_test, target/evidence_commands
-Status: proposed
+Status: implemented
 
 ---
 
@@ -3519,7 +3519,7 @@ run it belongs to. The identifier is issued by Monarch for each run, so
 two runs of the same tests on the same image are told apart.
 Parent: SN-27
 Verification: test — target/evidence_run, target/evidence_repeat_run_identical, target/evidence_commands, target/evidence_literal_placeholders
-Status: proposed
+Status: implemented
 
 ---
 
@@ -3537,7 +3537,7 @@ pass on in a register, and that the results, the manifest and an
 observation of the target all carry.
 Parent: SN-27
 Verification: test — target/evidence_run, target/boundary_calls, target/evidence_commands, target/evidence_command_length
-Status: proposed
+Status: implemented
 
 ---
 
@@ -3555,7 +3555,7 @@ observes that execution from outside. A test that panics or crashes
 leaves its window open, and the observer sees that it did not end.
 Parent: SN-27
 Verification: test — target/boundary_calls, target/run_at_malformed, target/run_at_largest_ordinal
-Status: proposed
+Status: implemented
 
 ---
 
@@ -3576,7 +3576,7 @@ The seal detects a manifest changed afterwards; it does not authenticate
 who wrote it.
 Parent: SN-27
 Verification: test — target/evidence_run
-Status: proposed
+Status: implemented
 
 ---
 
@@ -3589,7 +3589,7 @@ trace plan, so Monarch does not create it; without a target there are no
 starts to record.
 Parent: SN-27
 Verification: test — target/evidence_needs_a_target_and_a_directory
-Status: proposed
+Status: implemented
 
 ---
 
@@ -3618,7 +3618,7 @@ JUnit file or an input, it would replace them after the run; refused at
 the start, nothing is changed.
 Parent: SN-27
 Verification: test — target/evidence_manifest_collisions, target/evidence_manifest_written_whole, target/evidence_publication_complete
-Status: proposed
+Status: implemented
 
 ---
 

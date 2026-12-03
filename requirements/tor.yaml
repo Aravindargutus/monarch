@@ -1714,7 +1714,7 @@ requirements:
 
   - id: TOR-MON-110
     section: "11"
-    status: proposed
+    status: implemented
     statement: >-
       For the same test binary, options, inputs, operator, and source
       revision, and tests whose own behaviour is deterministic, Monarch shall
@@ -3435,7 +3435,7 @@ requirements:
 
   - id: TOR-MON-269
     section: "26"
-    status: proposed
+    status: implemented
     statement: >-
       Monarch shall report a configuration error when the command that runs a
       selected test is longer, in bytes, than the longest command the
@@ -3542,7 +3542,7 @@ requirements:
 
   - id: TOR-MON-274
     section: "26"
-    status: proposed
+    status: implemented
     statement: >-
       When `--target-runner` is given, Monarch shall execute each selected
       test by starting the runner command once for that test and sending `run`
@@ -4240,7 +4240,7 @@ requirements:
 
   - id: TOR-MON-305
     section: "30"
-    status: proposed
+    status: implemented
     statement: >-
       When `--evidence` names a directory, Monarch shall issue one
       identifier of 32 hexadecimal digits for the run, record it in the
@@ -4267,7 +4267,7 @@ requirements:
 
   - id: TOR-MON-306
     section: "30"
-    status: proposed
+    status: implemented
     statement: >-
       When `--evidence` names a directory, Monarch shall give each executed
       test an ordinal, its place in the run counted from 1 and at most
@@ -4291,7 +4291,7 @@ requirements:
 
   - id: TOR-MON-307
     section: "30"
-    status: proposed
+    status: implemented
     statement: >-
       On the command `run-at`, an ordinal and a test identity, the agent
       shall call its function `monarch_test_boundary` with 0 and the ordinal
@@ -4316,7 +4316,7 @@ requirements:
 
   - id: TOR-MON-308
     section: "30"
-    status: proposed
+    status: implemented
     statement: >-
       After a run with `--evidence`, once the results file is complete,
       Monarch shall write `monarch-evidence.json` in the directory, one JSON
@@ -4341,7 +4341,7 @@ requirements:
 
   - id: TOR-MON-309
     section: "30"
-    status: proposed
+    status: implemented
     statement: >-
       Monarch shall report a configuration error when `--evidence` is given
       without `--target-runner`, or names a path that is not an existing
@@ -4358,7 +4358,7 @@ requirements:
 
   - id: TOR-MON-310
     section: "30"
-    status: proposed
+    status: implemented
     statement: >-
       When `--evidence` names a directory, Monarch shall treat its
       `monarch-evidence.json` as an output, checked against the other
