@@ -128,7 +128,15 @@ pub fn run(transport: &'static mut dyn Transport) -> ! {
     let command = read_line(&mut buf);
     match command {
         Some("list") => list(),
-        Some(c) if c.starts_with("run ") => run_test(&c[4..]),
+        Some(c) if c.starts_with("run ") => run_test(&c[4..], None),
+        Some(c) if c.starts_with("run-at ") => match c[7..].split_once(' ') {
+            Some((ordinal, id)) if is_ordinal(ordinal) => {
+                run_test(id, ordinal.parse().ok());
+            }
+            _ => error(format_args!(
+                "`run-at` takes an ordinal from 1 to 4294967295 and a test identity"
+            )),
+        },
         Some(c) => error(format_args!("unknown command `{c}`")),
         None => error(format_args!(
             "the command is longer than {COMMAND_MAX} bytes or is not UTF-8"
@@ -220,8 +228,44 @@ fn list_one(t: &TestDef) {
     });
 }
 
-/// TOR-MON-263.
-fn run_test(id: &str) {
+/// A decimal ordinal from 1 to 4294967295, without sign or leading zero
+/// (TOR-MON-307): the range an observer of the boundary can represent.
+fn is_ordinal(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= 10
+        && !text.starts_with('0')
+        && text.bytes().all(|b| b.is_ascii_digit())
+        && text.parse::<u64>().is_ok_and(|n| n <= u64::from(u32::MAX))
+}
+
+/// The observation boundary (TOR-MON-307). Under `run-at` the agent
+/// calls it with kind 0 and the test's ordinal just before the test, with
+/// kind 1 and that ordinal just after the test returns, and with kind 2 and
+/// 0 before this start of the target ends. A tool that observes the
+/// target's execution (a trace of an emulator) finds the test's window by
+/// this function's address and its two arguments. The function does nothing
+/// else: its two stores keep the calls, and their arguments, in the image.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn monarch_test_boundary(kind: u64, ordinal: u64) {
+    static BOUNDARY: Global2 = Global2(UnsafeCell::new([0; 2]));
+    compiler_fence(Ordering::SeqCst);
+    // SAFETY: single thread of execution (OC-12).
+    unsafe {
+        let at = BOUNDARY.0.get().cast::<u64>();
+        core::ptr::write_volatile(at, kind);
+        core::ptr::write_volatile(at.add(1), ordinal);
+    }
+    compiler_fence(Ordering::SeqCst);
+}
+
+struct Global2(UnsafeCell<[u64; 2]>);
+
+// SAFETY: accessed from one thread of execution only (OC-12).
+unsafe impl Sync for Global2 {}
+
+/// TOR-MON-263; with an ordinal, between the boundary's calls (TOR-MON-307).
+fn run_test(id: &str, ordinal: Option<u64>) {
     let Some(test) = TESTS.iter().find(|t| t.id == id) else {
         error(format_args!("no registered test `{id}`"));
         return;
@@ -231,7 +275,14 @@ fn run_test(id: &str) {
         o.str(test.id);
         o.raw("}");
     });
+    if let Some(ordinal) = ordinal {
+        monarch_test_boundary(0, ordinal);
+    }
     (test.run)();
+    if let Some(ordinal) = ordinal {
+        monarch_test_boundary(1, ordinal);
+        monarch_test_boundary(2, 0);
+    }
     end_line("returned");
 }
 

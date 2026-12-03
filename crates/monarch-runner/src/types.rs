@@ -129,6 +129,10 @@ pub struct Header {
     /// TOR-MON-300, 302: present only with `--coverage-profiles`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coverage_profiles: Option<CoverageDirectory>,
+    /// Present only with `--evidence`: this run's identifier, issued by
+    /// the runner when the run starts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invocation: Option<String>,
 }
 
 /// Where the run's coverage profiles were written (TOR-MON-300).
@@ -291,6 +295,9 @@ pub struct TestRecord {
     /// TOR-MON-294, 302: present only with `--coverage-profiles`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coverage_profile: Option<CoverageProfile>,
+    /// Present only with `--evidence`: the test's place in the run, from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ordinal: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -419,6 +426,7 @@ mod tests {
             stderr: Stream::default(),
             disposition: None,
             coverage_profile: None,
+            ordinal: None,
         }
     }
 
@@ -496,6 +504,7 @@ mod tests {
                 coverage_profiles: Some(CoverageDirectory {
                     directory: "/w/profiles".into(),
                 }),
+                invocation: None,
             }),
             Record::Test(sample_test()),
             Record::Test(TestRecord {
