@@ -664,6 +664,11 @@
             }
           ]
         },
+        "invocation": {
+          "description": "TOR-MON-305: present only with --evidence",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
         "coverage_profiles": {
           "description": "TOR-MON-300: present only with --coverage-profiles",
           "type": "object",
@@ -785,6 +790,11 @@
         },
         "coverage_profile": {
           "$ref": "#/$defs/coverage_profile"
+        },
+        "ordinal": {
+          "description": "TOR-MON-306: present only with --evidence",
+          "type": "integer",
+          "minimum": 1
         }
       },
       "allOf": [

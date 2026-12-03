@@ -291,6 +291,31 @@ pub(crate) fn revision() -> Revision {
     }
 }
 
+/// TOR-MON-305. This run's identifier: 32 hexadecimal digits that no other run of
+/// Monarch has, on this computer or another. It is issued once, when the
+/// run starts, from the time, the process and the operating system's
+/// per-process random hashing keys.
+pub(crate) fn invocation() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut hasher = Sha256::new();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    hasher.update(now.to_le_bytes());
+    hasher.update(std::process::id().to_le_bytes());
+    for _ in 0..4 {
+        let mut keyed = std::collections::hash_map::RandomState::new().build_hasher();
+        keyed.write_u128(now);
+        hasher.update(keyed.finish().to_le_bytes());
+    }
+    hasher
+        .finalize()
+        .iter()
+        .take(16)
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
 /// TOR-MON-166.
 pub(crate) fn github() -> Option<GithubContext> {
     if std::env::var("GITHUB_ACTIONS").ok().as_deref() != Some("true") {
