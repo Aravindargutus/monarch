@@ -916,6 +916,62 @@ fn header_execution_host() {
     assert_eq!(r.header()["execution"], serde_json::json!({"kind": "host"}));
 }
 
+/// TOR-MON-311: a run on the target executes each test once, whatever its
+/// outcome, and its header says that no test was retried.
+#[test]
+fn header_states_no_retries() {
+    let r = full_run();
+    assert_eq!(r.header()["retries"], 0);
+    let ids = r.test_ids();
+    let distinct: std::collections::BTreeSet<&String> = ids.iter().collect();
+    assert!(!ids.is_empty(), "{}", r.stderr);
+    assert_eq!(distinct.len(), ids.len(), "a test has two records: {ids:?}");
+    // The starts of the target themselves, counted: the runner command
+    // creates a file of its own for each start, named by the ordinal of the
+    // test the start is for (0 for the start that lists the tests), before
+    // the emulator replaces it.
+    let dir = fresh("no-retries");
+    let qemu = QEMU.replace("{image}", "\"$1\"");
+    let runner = script(
+        "count-starts.sh",
+        &format!("set -C\n: > \"$3/start-$2.$$\"\nexec {qemu}\n"),
+    );
+    let r = run_with(
+        &format!("{runner} {{ordinal}} {{evidence}}"),
+        &[
+            "--filter",
+            "target_fixture::tgt::*",
+            "--jobs",
+            "4",
+            "--evidence",
+            path_str(&dir),
+        ],
+    );
+    assert!(r.stdout.contains(" executed:"), "{}", r.stderr);
+    assert_eq!(r.header()["retries"], 0);
+    let mut starts: Vec<u64> = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|e| {
+            let name = e.unwrap().file_name().into_string().unwrap();
+            let (ordinal, _pid) = name.strip_prefix("start-")?.split_once('.')?;
+            Some(ordinal.parse().unwrap())
+        })
+        .collect();
+    starts.sort_unstable();
+    let mut expected: Vec<u64> = r
+        .kind("test")
+        .iter()
+        .map(|t| t["ordinal"].as_u64().unwrap())
+        .chain([0])
+        .collect();
+    expected.sort_unstable();
+    assert!(expected.len() > 1, "{}", r.stderr);
+    assert_eq!(
+        starts, expected,
+        "one start for the listing and one for each test, whatever its outcome"
+    );
+}
+
 // TOR-MON-285
 
 #[test]

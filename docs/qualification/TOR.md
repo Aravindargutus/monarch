@@ -2579,9 +2579,9 @@ TOR-MON-259: Monarch shall report a configuration error when
 `--results`, `--junit`, or `--inventory` names, through any path
 including a symbolic or hard link, the test executable, the target
 image, or a file given to `--requirements`, `--test-cases`,
-`--couplings`, `--dispositions`, or `--artifacts` or listed in the
-artifacts manifest, or when such an output is given and the artifacts
-manifest cannot be read or decoded.
+`--couplings`, `--dispositions`, `--trace-versions`, or `--artifacts` or
+listed in the artifacts manifest, or when such an output is given and
+the artifacts manifest cannot be read or decoded.
 
 Each output path is checked before it is opened, and each file opened is
 checked before it is emptied: against the other outputs, and against the
@@ -2600,7 +2600,7 @@ Rationale: Opening an output empties it. An output that is also an input
 would destroy the identified file and make its recorded digest refer to
 bytes that no longer exist.
 Parent: SN-26
-Verification: test — cli/output_aliases_an_input, target/output_is_the_image, target/inventory_protects_the_image_as_staged, cli/inventory_identifies_inputs_without_reading_them_again
+Verification: test — cli/output_aliases_an_input, target/output_is_the_image, target/inventory_protects_the_image_as_staged, cli/inventory_identifies_inputs_without_reading_them_again, trace_versions/output_names_the_file, trace_versions/read_only_by_a_run_that_prepares_a_header
 Status: implemented
 
 ---
@@ -3652,6 +3652,96 @@ Status: implemented
 
 ---
 
+
+## 31. Versions of the trace records, and attempts (§10.3.1.c, §10.3.1.d, §10.3.1.e)
+
+A tool that reads trace data credits a result to the versions of the test
+cases and test procedures that held when the tests ran. Monarch does not
+read trace data. With `--trace-versions` it records in the header the
+versions such a tool computed when it prepared the run, as given, bound to
+the file they came from. Every header also records that the run retried no
+test, so that the one record of a test is known to be its only attempt.
+
+TOR-MON-311: Monarch shall execute each selected test at most once in a
+run, on the host and on a target, whatever its outcome, and record in
+the header the field `retries` with the value 0.
+
+A test that fails, panics, crashes, or times out is not executed
+again in the same run. A test that is not executed, because it is not
+selected or because the run stopped, has no attempt.
+
+Rationale: A consumer that counts a pass only when every attempt of the
+test passed can tell from the header that the one record of a test is
+its only attempt: no attempt that failed was retried and left out.
+Parent: SN-4
+Verification: test — trace_versions/each_test_executed_once, trace_versions/header_states_no_retries, target/header_states_no_retries
+Status: implemented
+
+---
+
+TOR-MON-312: When `--trace-versions` is given to a run that prepares a
+results header, Monarch shall read the named file as one JSON object
+with the fields `case_versions` and `procedure_versions`, each an object
+that maps identifiers to SHA-256 digests written as 64 lowercase
+hexadecimal digits, the optional string field `schema`, and no other
+field.
+
+A run prepares a results header when it is to execute the selected
+tests, whether or not `--results` is given. A run that lists the tests
+(`--list`), writes an inventory (`--inventory`), or executes no test
+because `--ignored` is given (TOR-MON-247) prepares none, and does not
+read the file: listing and `--ignored` do not use it, and an inventory
+only identifies it, without opening it, so that no output overwrites
+it (TOR-MON-259).
+
+Rationale: The versions of the test cases and test procedures that the
+trace data held when the run was prepared are computed by the tool that
+reads the trace data, not by Monarch.
+Parent: SN-17
+Verification: test — trace_versions/file_read_and_copied, trace_versions/schema_optional, trace_versions/read_only_by_a_run_that_prepares_a_header
+Status: implemented
+
+---
+
+TOR-MON-313: When `--trace-versions` is given, the header record shall
+contain an input entry with role `trace_versions` for the named file,
+and the field `trace_versions` holding the file's `schema`, when given,
+and its `case_versions` and `procedure_versions`, as read.
+
+The file is read once: the versions are copied from the same bytes its
+digest is computed from. Monarch does not compare them with any trace
+data and does not compute the digest of a record. Without the option
+the header has neither the field nor the input entry.
+
+Rationale: A consumer finds in one results file the versions that held
+when the tests ran, bound to the file they came from.
+Parent: SN-17
+Verification: test — trace_versions/file_read_and_copied, trace_versions/input_entry, trace_versions/absent_without_the_option
+Status: implemented
+
+---
+
+TOR-MON-314: When `--trace-versions` is given to a run that prepares a
+results header, Monarch shall report a configuration error when the
+named file cannot be read, is not one JSON object, lacks `case_versions`
+or `procedure_versions`, has a field other than those two and `schema`,
+gives a field or an identifier more than once, gives `schema` as a value
+that is not a string, gives an empty identifier, or gives a digest that
+is not 64 lowercase hexadecimal digits.
+
+A file that is not valid UTF-8 cannot be read. A byte order mark at the
+start is not ignored, as the file is written by a tool: such a file is
+not one JSON object. A run that prepares no results header does not
+read the file, and so does not check it (TOR-MON-312).
+
+Rationale: A version that is not recorded exactly as given would credit
+a result to a version of a test case or procedure that did not run.
+Parent: SN-26
+Verification: test — trace_versions/unreadable, trace_versions/not_one_object, trace_versions/field_rules, trace_versions/given_twice, trace_versions/identifier_and_digest_form, trace_versions/read_only_by_a_run_that_prepares_a_header
+Status: implemented
+
+---
+
 ## Appendix A — Schema `monarch-result/1`
 
 Each line of the results file is one JSON object. The `record` field
@@ -3674,17 +3764,19 @@ meaning. Enumerated values are lower case with `_` as word separator.
 | `started_utc` | string | RFC 3339, UTC, second precision |
 | `registered_tests` | integer | |
 | `executable` | object | `path`, `sha256` (TOR-MON-160); on a target run, the path of the target image given and the digest of the bytes every start of the runner received (TOR-MON-283) |
-| `inputs` | array of input | One per file given (TOR-MON-161); empty when none |
+| `inputs` | array of input | One per file given (TOR-MON-161, TOR-MON-313); empty when none |
 | `operator` | object | `name`, `source`: `"option"` \| `"github_actor"` \| `"os_user"` (TOR-MON-164) |
 | `revision` | object | `available` (boolean); when available, `commit` (string) and `modified` (boolean) (TOR-MON-165) |
 | `github` | object | Present only on GitHub Actions: `repository`, `workflow`, `run_id`, `run_attempt`, `ref`, `sha`, `actor` (TOR-MON-166) |
 | `execution` | object | `kind`: `"host"` (TOR-MON-284), or `"target"` with `runner` (the command as given), `target` (triple), and `host_executable` (`path`, `sha256`) (TOR-MON-282). Monarch writes it in every header; the schema accepts a header without it, written before it was added |
 | `coverage_profiles` | object | Present only with `--coverage-profiles`: `directory` (string), the absolute path of the coverage directory on the computer that ran the tests (TOR-MON-300) |
 | `invocation` | string | Present only with `--evidence`: the run's identifier, 32 hexadecimal digits (TOR-MON-305) |
+| `retries` | integer | 0: no test is executed more than once in a run (TOR-MON-311). Monarch writes it in every header; the schema accepts a header without it, written before it was added |
+| `trace_versions` | object | Present only with `--trace-versions`: `schema` (string, when the file gives it), and `case_versions` and `procedure_versions`, each an object mapping an identifier to a SHA-256 digest, 64 lowercase hexadecimal characters (TOR-MON-313) |
 
 **input**: `role` (`"requirements"` \| `"test_cases"` \| `"couplings"` \|
-`"dispositions"` \| `"artifact"`), `path` (string), `bytes` (integer),
-`sha256` (64 lowercase hexadecimal characters).
+`"dispositions"` \| `"artifact"` \| `"trace_versions"`), `path` (string),
+`bytes` (integer), `sha256` (64 lowercase hexadecimal characters).
 
 ### A.2 `test` (one per executed test)
 

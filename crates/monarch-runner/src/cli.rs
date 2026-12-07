@@ -1,5 +1,5 @@
 //! Command-line options (TOR §5, §7, §8, §9, §10, §12, §13, §15, §16, §17,
-//! §19, §20, §24, §26, §28, §30).
+//! §19, §20, §24, §26, §28, §30, §31).
 
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -14,6 +14,8 @@ pub(crate) struct Options {
     pub test_cases: Option<PathBuf>,
     pub couplings: Option<PathBuf>,
     pub dispositions: Option<PathBuf>,
+    /// TOR-MON-312: the versions of the trace records.
+    pub trace_versions: Option<PathBuf>,
     pub inventory: Option<PathBuf>,
     pub artifacts: Option<PathBuf>,
     pub junit: Option<PathBuf>,
@@ -43,7 +45,7 @@ pub(crate) struct Options {
 /// Selection options may repeat; each value adds to the set (TOR-MON-104).
 const REPEATABLE: [&str; 4] = ["--filter", "--skip", "--tag", "--skip-tag"];
 
-const VALUE_OPTIONS: [&str; 25] = [
+const VALUE_OPTIONS: [&str; 26] = [
     "--format",
     "--color",
     "--test-threads",
@@ -59,6 +61,7 @@ const VALUE_OPTIONS: [&str; 25] = [
     "--test-cases",
     "--couplings",
     "--dispositions",
+    "--trace-versions",
     "--inventory",
     "--config-id",
     "--environment",
@@ -99,6 +102,9 @@ Options:
   --dispositions <PATH>         Reviewer explanations of failures, JSON Lines with fields
                                 test, explanation, reviewer, date (YYYY-MM-DD), and
                                 optionally problem_report
+  --trace-versions <PATH>       Versions of the trace records, written by the tool that
+                                reads the trace data: a JSON object with case_versions and
+                                procedure_versions; copied into the header as given
   --artifacts <PATH>            Manifest of files the tests depend on (configuration, test
                                 data, board description files): one path per line, relative
                                 to the manifest; each is recorded with its SHA-256 digest
@@ -250,6 +256,7 @@ pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Options,
             "--test-cases" => opts.test_cases = Some(PathBuf::from(value)),
             "--couplings" => opts.couplings = Some(PathBuf::from(value)),
             "--dispositions" => opts.dispositions = Some(PathBuf::from(value)),
+            "--trace-versions" => opts.trace_versions = Some(PathBuf::from(value)),
             "--inventory" => opts.inventory = Some(PathBuf::from(value)),
             "--artifacts" => opts.artifacts = Some(PathBuf::from(value)),
             "--target-image" => opts.target_image = Some(PathBuf::from(value)),

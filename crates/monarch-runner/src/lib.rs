@@ -17,6 +17,7 @@ mod reqfile;
 mod run;
 mod select;
 mod target;
+mod trace_versions;
 pub mod types;
 
 pub use fixture::Fixture;
