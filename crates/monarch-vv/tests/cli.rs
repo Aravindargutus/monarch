@@ -188,6 +188,8 @@ fn results_path_is_directory() {
     );
 }
 
+// TOR-MON-258: the same file by any path or link, refused before either
+// output is opened.
 #[test]
 fn same_output_path() {
     let path = tmp("same.out");
@@ -203,25 +205,147 @@ fn same_output_path() {
         ],
     );
     config_error(&r, "TOR-MON-258");
+    assert!(
+        r.stderr
+            .contains("--results and --junit name the same file"),
+        "{}",
+        r.stderr
+    );
     assert!(!path.exists(), "nothing written");
+    // Spelled differently, resolved alike: still found before opening.
     let dir = tmp("same-dir");
     std::fs::create_dir_all(dir.join("sub")).unwrap();
     let a = format!("{}/x.out", path_str(&dir));
     let b = format!("{}/sub/../x.out", path_str(&dir));
-    config_error(
-        &run_plain(
+    let r = run_plain(
+        FIXTURE,
+        &[
+            "--filter",
+            "fixture::sel::alpha",
+            "--results",
+            &a,
+            "--junit",
+            &b,
+        ],
+    );
+    config_error(&r, "TOR-MON-258");
+    assert!(
+        r.stderr
+            .contains("--results and --junit name the same file"),
+        "{}",
+        r.stderr
+    );
+    assert!(!dir.join("x.out").exists(), "nothing written");
+    // A symbolic link whose destination does not exist yet names that
+    // destination: the two outputs are found to be one file before either
+    // is opened, so nothing is created and the link stays as it was.
+    let dir = tmp("same-dangling");
+    std::fs::create_dir_all(&dir).unwrap();
+    let target = dir.join("x.out");
+    let link = dir.join("x.link");
+    std::os::unix::fs::symlink("x.out", &link).unwrap();
+    let r = run_plain(
+        FIXTURE,
+        &[
+            "--filter",
+            "fixture::sel::alpha",
+            "--results",
+            path_str(&link),
+            "--junit",
+            path_str(&target),
+        ],
+    );
+    config_error(&r, "TOR-MON-258");
+    assert!(
+        r.stderr
+            .contains("--results and --junit name the same file"),
+        "{}",
+        r.stderr
+    );
+    assert!(!r.stderr.contains("are the same file"), "{}", r.stderr);
+    assert!(
+        std::fs::symlink_metadata(&target).is_err(),
+        "x.out was created"
+    );
+    assert_eq!(
+        std::fs::read_link(&link).unwrap(),
+        std::path::Path::new("x.out")
+    );
+}
+
+// TOR-MON-258, 104: a chain of relative links to a file that does not
+// exist yet is followed as far as Monarch follows it to create the output,
+// 40 links. At 39 and at 40 the two outputs are found to be one file before
+// either is opened; at 41 the output cannot be created through the chain.
+// Either way nothing is created and every link stays. The names are relative
+// to the working directory, so a walk that stopped short of resolving where
+// it ended would not match the other output's resolved path.
+#[test]
+fn same_output_path_link_steps() {
+    for links in [39, 40, 41] {
+        let dir = tmp(&format!("link-steps-{links}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        // l0 -> l1 -> ... -> l{links - 1} -> out
+        let target = |k: usize| {
+            if k + 1 == links {
+                "out".to_owned()
+            } else {
+                format!("l{}", k + 1)
+            }
+        };
+        for k in 0..links {
+            std::os::unix::fs::symlink(target(k), dir.join(format!("l{k}"))).unwrap();
+        }
+        let r = support::run_plain_in(
             FIXTURE,
             &[
                 "--filter",
                 "fixture::sel::alpha",
                 "--results",
-                &a,
+                "l0",
                 "--junit",
-                &b,
+                "out",
             ],
-        ),
-        "TOR-MON-258",
-    );
+            &dir,
+        );
+        if links <= 40 {
+            config_error(&r, "TOR-MON-258");
+            assert!(
+                r.stderr
+                    .contains("--results and --junit name the same file"),
+                "{links} links: {}",
+                r.stderr
+            );
+            assert!(
+                !r.stderr.contains("are the same file"),
+                "{links} links: {}",
+                r.stderr
+            );
+        } else {
+            config_error(&r, "TOR-MON-104");
+            assert!(
+                r.stderr.contains("cannot create results file l0"),
+                "{links} links: {}",
+                r.stderr
+            );
+        }
+        assert!(
+            std::fs::symlink_metadata(dir.join("out")).is_err(),
+            "{links} links: out was created"
+        );
+        assert_eq!(
+            std::fs::read_dir(&dir).unwrap().count(),
+            links,
+            "{links} links: an entry was added or removed"
+        );
+        for k in 0..links {
+            assert_eq!(
+                std::fs::read_link(dir.join(format!("l{k}"))).unwrap(),
+                std::path::Path::new(&target(k)),
+                "{links} links: l{k} changed"
+            );
+        }
+    }
 }
 
 /// TOR-MON-259: an output file that is the test executable or an input

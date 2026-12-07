@@ -376,13 +376,26 @@ fn plan(
     if !errors.is_empty() {
         return Err(errors);
     }
-    if let (Some(r), Some(j)) = (&opts.results, &opts.junit)
-        && same_file(r, j)
-    {
-        return Err(vec![format!(
-            "--results and --junit name the same file {} (TOR-MON-258)",
-            r.display()
-        )]);
+    // TOR-MON-258, 310: no two outputs are one file, by any path or link,
+    // each pair checked before any output is opened. Where files have no
+    // identity, this check by path is the only one.
+    let named: Vec<(&str, &PathBuf)> = outputs
+        .iter()
+        .filter_map(|(option, path)| path.as_ref().map(|p| (*option, p)))
+        .collect();
+    let mut same = Vec::new();
+    for (k, (option, path)) in named.iter().enumerate() {
+        for (other, earlier) in &named[..k] {
+            if same_file(earlier, path) {
+                same.push(format!(
+                    "{other} and {option} name the same file {} (TOR-MON-258)",
+                    path.display()
+                ));
+            }
+        }
+    }
+    if !same.is_empty() {
+        return Err(same);
     }
 
     // TOR-MON-288, 289: created before any output is opened, so failing to
@@ -607,23 +620,13 @@ fn path_aliases(
 /// created exclusively, which is then this run's; the links stay the
 /// caller's.
 fn open_output(path: &Path) -> io::Result<(File, Option<PathBuf>)> {
-    // as many steps as a Linux kernel follows before ELOOP
-    const LINK_STEPS: usize = 40;
     let exclusive = |p: &Path| File::options().write(true).create_new(true).open(p);
-    let mut at = path.to_path_buf();
-    for _ in 0..=LINK_STEPS {
+    for at in link_chain(path) {
         match exclusive(&at) {
             Ok(f) => return Ok((f, Some(at))),
             Err(e) if e.kind() != io::ErrorKind::AlreadyExists => return Err(e),
             Err(_) => {}
         }
-        let Ok(next) = std::fs::read_link(&at) else {
-            break;
-        };
-        at = match at.parent() {
-            Some(dir) if next.is_relative() => dir.join(next),
-            _ => next,
-        };
     }
     // Something is at the end: opened as it is, and not this run's.
     File::options()
@@ -970,7 +973,13 @@ fn opened_aliases(
 }
 
 /// Whether two paths name the same file, existing or not, through any
-/// symbolic or hard link.
+/// symbolic or hard link. Files that both exist are compared by identity;
+/// otherwise each path by the file it names or would create
+/// ([`destination`]), so a symbolic link whose destination does not exist
+/// yet counts as that destination. Names that one file system takes as one
+/// file but are spelled differently, such as names that differ only in case
+/// where case is ignored, are not seen here; the check of the opened files
+/// finds them.
 fn same_file(a: &Path, b: &Path) -> bool {
     #[cfg(unix)]
     {
@@ -979,19 +988,48 @@ fn same_file(a: &Path, b: &Path) -> bool {
             return x.dev() == y.dev() && x.ino() == y.ino();
         }
     }
-    let resolve = |p: &Path| {
-        p.canonicalize().unwrap_or_else(|_| {
-            let parent = p
-                .parent()
-                .filter(|d| !d.as_os_str().is_empty())
-                .unwrap_or(Path::new("."));
-            parent
-                .canonicalize()
-                .map(|d| d.join(p.file_name().unwrap_or_default()))
-                .unwrap_or_else(|_| p.to_path_buf())
+    destination(a) == destination(b)
+}
+
+/// How many symbolic links Monarch follows from an output's path to the
+/// file it opens or creates: as many as a Linux kernel follows in one
+/// lookup before it reports a loop.
+const LINK_STEPS: usize = 40;
+
+/// The paths met in following `path` one symbolic link at a time, as
+/// [`open_output`] follows it: `path`, then each link's destination, a
+/// relative one taken from the link's directory, ending at a path that is
+/// not a link, or after [`LINK_STEPS`] links.
+fn link_chain(path: &Path) -> impl Iterator<Item = PathBuf> {
+    std::iter::successors(Some(path.to_path_buf()), |at| {
+        let next = std::fs::read_link(at).ok()?;
+        Some(match at.parent() {
+            Some(dir) if next.is_relative() => dir.join(next),
+            _ => next,
         })
-    };
-    resolve(a) == resolve(b)
+    })
+    .take(LINK_STEPS + 1)
+}
+
+/// The complete resolved path of the file `path` names or, when there is
+/// none yet, of the file [`open_output`] would create for it: the first
+/// path on its [`link_chain`] that resolves, or else, where the chain ends,
+/// that path with its directory resolved.
+fn destination(path: &Path) -> PathBuf {
+    let mut end = path.to_path_buf();
+    for at in link_chain(path) {
+        if let Ok(resolved) = at.canonicalize() {
+            return resolved;
+        }
+        end = at;
+    }
+    let dir = end
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    dir.canonicalize()
+        .map(|d| d.join(end.file_name().unwrap_or_default()))
+        .unwrap_or(end)
 }
 
 fn owned(ids: &[&str]) -> Vec<String> {

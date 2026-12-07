@@ -1417,6 +1417,9 @@ fn evidence_run() {
     std::fs::create_dir_all(&dir).unwrap();
     // Something the observation rests on, there before the run.
     std::fs::write(dir.join("plan.txt"), b"plan\n").unwrap();
+    // A file longer than the pieces in which a file is read for its digest.
+    let large: Vec<u8> = (0..3 * 65536 + 7).map(|i| (i % 251) as u8).collect();
+    std::fs::write(dir.join("large.bin"), &large).unwrap();
     // The emulator writes one log for each start, named by the placeholders.
     let runner = format!("{QEMU} -D {{evidence}}/{{invocation}}-{{ordinal}}.log -d guest_errors");
     let a = format!("{P}pass_checks");
@@ -1461,6 +1464,7 @@ fn evidence_run() {
         format!("{invocation}-0.log"),
         format!("{invocation}-1.log"),
         format!("{invocation}-2.log"),
+        "large.bin".to_owned(),
         "plan.txt".to_owned(),
     ];
     expected.sort();
@@ -1489,6 +1493,95 @@ fn evidence_run() {
     let plain = run_target(&["--filter", &a]);
     assert!(plain.header().get("invocation").is_none());
     assert!(plain.test(&a).get("ordinal").is_none());
+}
+
+// TOR-MON-308: the manifest validates against its JSON Schema, which
+// rejects what Appendix D does not allow.
+
+#[test]
+fn evidence_manifest_schema() {
+    let schema: Value = serde_json::from_str(include_str!(
+        "../../../schema/monarch-evidence-1.schema.json"
+    ))
+    .unwrap();
+    let validator = jsonschema::validator_for(&schema).expect("schema compiles");
+    let a = format!("{P}pass_checks");
+    let b = format!("{P}with_fixture");
+    // With a results file, two tests, and a file put there before the run.
+    let dir = fresh("evidence-schema");
+    std::fs::write(dir.join("plan.txt"), b"plan\n").unwrap();
+    let r = run_with(
+        QEMU,
+        &["--filter", &a, "--filter", &b, "--evidence", path_str(&dir)],
+    );
+    assert_eq!(r.code, 0, "{}", r.stderr);
+    // Without a results file: `results_sha256` is null.
+    let bare = fresh("evidence-schema-bare");
+    let out = support::command(EMPTY)
+        .args([
+            "--target-image",
+            path_str(image()),
+            "--target-runner",
+            QEMU,
+            "--environment",
+            ENVIRONMENT,
+            "--filter",
+            &a,
+            "--evidence",
+            path_str(&bare),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let manifests: Vec<Value> = [&dir, &bare]
+        .iter()
+        .map(|d| {
+            serde_json::from_slice(&std::fs::read(d.join("monarch-evidence.json")).unwrap())
+                .unwrap()
+        })
+        .collect();
+    for m in &manifests {
+        let errors: Vec<String> = validator.iter_errors(m).map(|e| e.to_string()).collect();
+        assert!(errors.is_empty(), "{m}: {errors:?}");
+    }
+    assert!(manifests[0]["results_sha256"].is_string());
+    assert!(manifests[1]["results_sha256"].is_null());
+    assert_eq!(manifests[1]["files"], serde_json::json!([]));
+
+    // The schema is not vacuous: each of these must be rejected.
+    let good = &manifests[0];
+    let changed = |f: &dyn Fn(&mut Value)| {
+        let mut m = good.clone();
+        f(&mut m);
+        m
+    };
+    let bad = [
+        changed(&|m| {
+            m.as_object_mut().unwrap().remove("seal");
+        }),
+        changed(&|m| m["schema"] = "monarch-evidence/2".into()),
+        changed(&|m| m["invocation"] = "0123456789ABCDEF0123456789ABCDEF".into()),
+        changed(&|m| m["results_sha256"] = "not a digest".into()),
+        changed(&|m| m["tests"][0]["ordinal"] = 0.into()),
+        changed(&|m| m["tests"][0]["ordinal"] = 4294967296u64.into()),
+        changed(&|m| m["tests"][0]["id"] = " ".into()),
+        changed(&|m| m["files"][0]["bytes"] = (-1).into()),
+        changed(&|m| m["files"][0]["name"] = "monarch-evidence.json".into()),
+        changed(&|m| m["files"][0]["sha256"] = "AB".into()),
+        changed(&|m| m["tests"][0]["extra"] = 1.into()),
+        changed(&|m| m["extra"] = 1.into()),
+    ];
+    for m in &bad {
+        assert!(!validator.is_valid(m), "the schema accepted {m}");
+    }
+    // The largest ordinal is one a manifest can hold.
+    assert!(validator.is_valid(&changed(
+        &|m| m["tests"][0]["ordinal"] = 4294967295u64.into()
+    )));
 }
 
 // TOR-MON-306, 307
@@ -1627,6 +1720,18 @@ fn boundary_calls() {
     // A test that panics leaves its window open: only the begin call.
     let (_, args) = raw_args(&format!("run-at 3 {P}panics"), "boundary-panic-args.log");
     assert_eq!(args, [(0, 3)]);
+    // A failed `verify!` ends the test: its window is closed as for a
+    // return, and the line that ends the test says why.
+    let (text, args) = raw_args(
+        &format!("run-at 4 {P}verify_stops"),
+        "boundary-verify-args.log",
+    );
+    assert_eq!(args, [(0, 4), (1, 4), (2, 0)], "{text}");
+    assert_eq!(
+        text.lines().last(),
+        Some(format!(r#"{START}{{"end":"verify_failed"}}"#).as_str()),
+        "{text}"
+    );
     // `run`: never.
     let (text, calls) = raw_counting(&format!("run {id}"), "boundary-run.log");
     assert!(
@@ -1634,6 +1739,12 @@ fn boundary_calls() {
         "{text}"
     );
     assert_eq!(calls, 0);
+    let (text, calls) = raw_counting(&format!("run {P}verify_stops"), "boundary-run-verify.log");
+    assert!(
+        text.contains(&format!("{START}{{\"end\":\"verify_failed\"}}")),
+        "{text}"
+    );
+    assert_eq!(calls, 0, "`run`: no call when a verify! fails either");
     // A test that panics leaves its window open: one call.
     let (text, calls) = raw_counting(&format!("run-at 1 {P}panics"), "boundary-panic.log");
     assert!(text.contains("\"panic\""), "{text}");
@@ -1709,7 +1820,7 @@ fn run_at_largest_ordinal() {
     assert!(!text.contains("\"error\""), "{text}");
 }
 
-// TOR-MON-310
+// TOR-MON-310, 258
 
 /// The digest of a file's bytes, or "absent".
 fn digest_of(path: &Path) -> String {
@@ -1836,6 +1947,102 @@ fn evidence_manifest_collisions() {
             digest_of(&manifest)
         );
     }
+    // No manifest yet: the outputs are compared with each other, every
+    // pair, before any is opened, so the run is refused and nothing is
+    // created at the manifest's path.
+    for (what, option) in [("results", "--results"), ("JUnit", "--junit")] {
+        let dir = fresh(&format!("collide-absent-{what}"));
+        let manifest = dir.join("monarch-evidence.json");
+        let r = run_in(&dir, &[option, path_str(&manifest)]);
+        assert_eq!(r.code, 2, "{what}: {}", r.stderr);
+        assert!(!r.stdout.contains(" executed:"), "{what}: a test ran");
+        assert!(
+            r.stderr.contains(&format!(
+                "{option} and the evidence manifest name the same file"
+            )),
+            "{what}: {}",
+            r.stderr
+        );
+        assert!(r.stderr.contains("TOR-MON-258"), "{what}: {}", r.stderr);
+        assert!(!manifest.exists(), "{what}: something was created");
+    }
+    // A symbolic link whose destination does not exist yet names the file
+    // it would create, through a chain of links too, relative or absolute.
+    // The comparison before opening follows it, so the run is refused there:
+    // not by the check of the opened files ("are the same file"), which
+    // comes only after the manifest has been created through the link. The
+    // link stays as it was, and nothing is created in DIR.
+    for (what, option) in [("results", "--results"), ("JUnit", "--junit")] {
+        for chain in [false, true] {
+            let case = format!("{what}, {}", if chain { "two links" } else { "one link" });
+            let dir = fresh(&format!("collide-dangling-{what}"));
+            let links = fresh(&format!("collide-dangling-links-{what}"));
+            let manifest = dir.join("monarch-evidence.json");
+            let link = links.join("out.link");
+            let first = if chain {
+                std::os::unix::fs::symlink(&manifest, links.join("step.link")).unwrap();
+                PathBuf::from("step.link")
+            } else {
+                manifest.clone()
+            };
+            std::os::unix::fs::symlink(&first, &link).unwrap();
+            let r = run_in(&dir, &[option, path_str(&link)]);
+            assert_eq!(r.code, 2, "{case}: {}", r.stderr);
+            assert!(!r.stdout.contains(" executed:"), "{case}: a test ran");
+            assert!(
+                r.stderr.contains(&format!(
+                    "{option} and the evidence manifest name the same file"
+                )),
+                "{case}: {}",
+                r.stderr
+            );
+            assert!(
+                !r.stderr.contains("are the same file"),
+                "{case}: {}",
+                r.stderr
+            );
+            assert_eq!(
+                std::fs::read_link(&link).unwrap(),
+                first,
+                "{case}: the link changed"
+            );
+            assert!(
+                std::fs::symlink_metadata(&manifest).is_err(),
+                "{case}: the manifest was created"
+            );
+            assert_eq!(
+                std::fs::read_dir(&dir).unwrap().count(),
+                0,
+                "{case}: something was created in DIR"
+            );
+        }
+    }
+    // The other way round: the manifest's path is a link to where the
+    // results file would be.
+    let dir = fresh("collide-dangling-manifest");
+    let out = fresh("collide-dangling-out");
+    let results = out.join("results.jsonl");
+    let manifest = dir.join("monarch-evidence.json");
+    std::os::unix::fs::symlink(&results, &manifest).unwrap();
+    let r = run_in(&dir, &["--results", path_str(&results)]);
+    assert_eq!(r.code, 2, "{}", r.stderr);
+    assert!(!r.stdout.contains(" executed:"), "a test ran");
+    assert!(
+        r.stderr
+            .contains("--results and the evidence manifest name the same file"),
+        "{}",
+        r.stderr
+    );
+    assert!(!r.stderr.contains("are the same file"), "{}", r.stderr);
+    assert_eq!(
+        std::fs::read_link(&manifest).unwrap(),
+        results,
+        "the link changed"
+    );
+    assert!(
+        std::fs::symlink_metadata(&results).is_err(),
+        "the results file was created"
+    );
 }
 
 // TOR-MON-110, 305: repeated runs with --evidence differ only in the
@@ -2049,8 +2256,9 @@ fn evidence_command_length() {
     );
 }
 
-// TOR-MON-308, 310: what the runner does to the manifest's file during the
-// run does not survive into it.
+// TOR-MON-308, 310, 109: what the runner does to the manifest's file during
+// the run does not survive into it; a manifest that cannot be published
+// ends the run with status 3.
 
 #[test]
 fn evidence_manifest_written_whole() {
@@ -2078,7 +2286,8 @@ fn evidence_manifest_written_whole() {
     let manifest: Value = serde_json::from_slice(&text).expect("the whole file is the manifest");
     assert_eq!(manifest["schema"], "monarch-evidence/1");
     // The runner replaces the file: the manifest is not written into the
-    // file opened at the start, which no one would read; the run says so.
+    // file opened at the start, which no one would read; the run says so,
+    // with status 3.
     let dir = fresh("replaced");
     let runner = script(
         "replace.sh",
@@ -2095,7 +2304,7 @@ fn evidence_manifest_written_whole() {
             path_str(&dir),
         ],
     );
-    assert_ne!(r.code, 0);
+    assert_eq!(r.code, 3, "{}", r.stderr);
     assert!(
         r.stderr.contains("no longer the file opened"),
         "{}",
@@ -2105,6 +2314,77 @@ fn evidence_manifest_written_whole() {
         std::fs::read_to_string(dir.join("monarch-evidence.json")).unwrap(),
         "other\n"
     );
+}
+
+// TOR-MON-308, 109: the directory holds regular files only. An entry of
+// another kind makes writing the manifest fail with status 3, once every
+// test has ended, and leaves the manifest empty.
+
+#[test]
+fn evidence_manifest_regular_files_only() {
+    type Make = Box<dyn Fn(&Path)>;
+    let kinds: Vec<(&str, &str, Make)> = vec![
+        (
+            "directory",
+            "sub",
+            Box::new(|d: &Path| std::fs::create_dir(d.join("sub")).unwrap()),
+        ),
+        (
+            "symbolic link",
+            "link",
+            Box::new(|d: &Path| {
+                std::fs::write(d.join("plan.txt"), b"plan\n").unwrap();
+                std::os::unix::fs::symlink("plan.txt", d.join("link")).unwrap();
+            }),
+        ),
+        (
+            "named pipe",
+            "pipe",
+            Box::new(|d: &Path| {
+                assert!(
+                    Command::new("mkfifo")
+                        .arg(d.join("pipe"))
+                        .status()
+                        .unwrap()
+                        .success()
+                );
+            }),
+        ),
+    ];
+    for (what, name, make) in kinds {
+        let dir = fresh(&format!("regular-only-{name}"));
+        make(&dir);
+        let r = run_with(
+            QEMU,
+            &[
+                "--filter",
+                &format!("{P}pass_checks"),
+                "--evidence",
+                path_str(&dir),
+            ],
+        );
+        assert_eq!(r.code, 3, "{what}: {}", r.stderr);
+        assert!(
+            r.stderr.contains("cannot write the evidence manifest")
+                && r.stderr.contains(&format!("{name} is not a regular file")),
+            "{what}: {}",
+            r.stderr
+        );
+        // Every test ended first: the results file is written to its end.
+        let summary = r.kind("summary");
+        assert_eq!(summary.len(), 1, "{what}");
+        assert_eq!(summary[0]["executed"], 1, "{what}");
+        assert_eq!(
+            r.test(&format!("{P}pass_checks"))["status"],
+            "pass",
+            "{what}"
+        );
+        assert_eq!(
+            std::fs::read(dir.join("monarch-evidence.json")).unwrap(),
+            b"",
+            "{what}: the manifest is left empty"
+        );
+    }
 }
 
 // TOR-MON-310: publication of the manifest is complete only when it has
@@ -2157,4 +2437,48 @@ fn evidence_publication_complete() {
         .is_err()
     );
     assert!(!path.exists());
+    // A named pipe in its place, put there during the run or at that
+    // moment: a failure, reported without waiting for a writer, and the
+    // pipe is left as it is.
+    let mkfifo = |path: &Path| {
+        let staged = path.with_extension("fifo");
+        assert!(
+            Command::new("mkfifo")
+                .arg(&staged)
+                .status()
+                .unwrap()
+                .success()
+        );
+        std::fs::rename(&staged, path).unwrap();
+    };
+    for during in [false, true] {
+        let dir = fresh(&format!("publish-fifo-{during}"));
+        let mut file = open(&dir);
+        let path = dir.join(NAME);
+        if !during {
+            mkfifo(&path);
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let at = path.clone();
+        std::thread::spawn(move || {
+            let result = publish(&dir, &mut file, text, || {
+                if during {
+                    mkfifo(&at);
+                }
+            });
+            tx.send(result).unwrap();
+        });
+        let result = rx
+            .recv_timeout(std::time::Duration::from_secs(30))
+            .expect("publication waits on the named pipe");
+        let e = result.unwrap_err();
+        assert!(e.contains("not published"), "{e}");
+        use std::os::unix::fs::FileTypeExt;
+        assert!(
+            std::fs::symlink_metadata(&path)
+                .unwrap()
+                .file_type()
+                .is_fifo()
+        );
+    }
 }

@@ -90,6 +90,14 @@ pub(crate) fn input_loaded(role: InputRole, path: &Path, loaded: &Loaded) -> Inp
 fn digest_read(path: &Path) -> io::Result<(u64, String, FileId)> {
     let mut file = std::fs::File::open(path)?;
     let id = file_id(&file)?;
+    let (bytes, hex) = digest_stream(&mut file)?;
+    Ok((bytes, hex, id))
+}
+
+/// Size in bytes and lowercase hexadecimal SHA-256 digest of what is read
+/// from `file` to its end, read in pieces, so that a file of any size is
+/// never held whole.
+pub(crate) fn digest_stream(file: &mut std::fs::File) -> io::Result<(u64, String)> {
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 64 * 1024];
     let mut bytes = 0u64;
@@ -106,7 +114,7 @@ fn digest_read(path: &Path) -> io::Result<(u64, String, FileId)> {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    Ok((bytes, hex, id))
+    Ok((bytes, hex))
 }
 
 pub(crate) fn executable() -> Result<Executable, String> {

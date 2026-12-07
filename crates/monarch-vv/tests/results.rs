@@ -361,9 +361,16 @@ fn json_schema_validation() {
     let mut m = header.clone();
     m["execution"] = serde_json::json!({"kind": "board"});
     bad.push(m);
+    // An ordinal past the largest a run gives (TOR-MON-306).
+    let mut m = test.clone();
+    m["ordinal"] = Value::from(4294967296u64);
+    bad.push(m);
     for m in &bad {
         assert!(!validator.is_valid(m), "schema accepted invalid record {m}");
     }
+    let mut top = test.clone();
+    top["ordinal"] = Value::from(4294967295u64);
+    assert!(validator.is_valid(&top), "the largest ordinal: {top}");
 
     // A header written before `execution` existed still conforms (Appendix A).
     let mut old = header.clone();

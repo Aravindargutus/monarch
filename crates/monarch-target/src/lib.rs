@@ -7,8 +7,9 @@
 //! output of the code under test that does not end in a line feed. A line
 //! that a panic or crash interrupts ends with the cancel character (U+0018)
 //! instead, and the host discards it. The host sends one command line:
-//! `list`, or `run` and a test identity. Each start of the target runs at
-//! most one test, then ends.
+//! `list`; `run` and a test identity; or `run-at`, an ordinal and a test
+//! identity (TOR-MON-307). Each start of the target runs at most one test,
+//! then ends.
 
 #![no_std]
 
@@ -239,12 +240,14 @@ fn is_ordinal(text: &str) -> bool {
 }
 
 /// The observation boundary (TOR-MON-307). Under `run-at` the agent
-/// calls it with kind 0 and the test's ordinal just before the test, with
-/// kind 1 and that ordinal just after the test returns, and with kind 2 and
-/// 0 before this start of the target ends. A tool that observes the
-/// target's execution (a trace of an emulator) finds the test's window by
-/// this function's address and its two arguments. The function does nothing
-/// else: its two stores keep the calls, and their arguments, in the image.
+/// calls it with kind 0 and the test's ordinal just before the test; when
+/// the test returns or a failed `verify!` ends it, with kind 1 and that
+/// ordinal, then with kind 2 and 0, before the line that ends the test. A
+/// test that panics or crashes gets neither: its window stays open. A tool
+/// that observes the target's execution (a trace of an emulator) finds the
+/// test's window by this function's address and its two arguments. The
+/// function does nothing else: its two stores keep the calls, and their
+/// arguments, in the image.
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub extern "C" fn monarch_test_boundary(kind: u64, ordinal: u64) {
@@ -264,6 +267,46 @@ struct Global2(UnsafeCell<[u64; 2]>);
 // SAFETY: accessed from one thread of execution only (OC-12).
 unsafe impl Sync for Global2 {}
 
+/// The ordinal of the test whose window is open, or 0 when none is: under
+/// `run`, before the test, and once the window is closed (TOR-MON-307).
+static WINDOW: Global1 = Global1(UnsafeCell::new(0));
+
+struct Global1(UnsafeCell<u64>);
+
+// SAFETY: accessed from one thread of execution only (OC-12).
+unsafe impl Sync for Global1 {}
+
+/// Calls the boundary with arguments the compiler cannot see, so that no
+/// copy of the function specialised for constant arguments takes the place
+/// of the call an observer looks for (TOR-MON-307).
+fn boundary(kind: u64, ordinal: u64) {
+    monarch_test_boundary(core::hint::black_box(kind), core::hint::black_box(ordinal));
+}
+
+/// Opens the window of the test `ordinal` names, just before the test runs
+/// (TOR-MON-307).
+fn open_window(ordinal: u64) {
+    // SAFETY: single thread of execution (OC-12).
+    unsafe { core::ptr::write_volatile(WINDOW.0.get(), ordinal) };
+    boundary(0, ordinal);
+}
+
+/// Closes the open window of a test that the agent ends itself, because it
+/// returned or a `verify!` failed, and marks the end of this start of the
+/// target, before the line that ends the test (TOR-MON-307). Under `run`
+/// no window is open, and the boundary is not called.
+pub(crate) fn close_window() {
+    // SAFETY: single thread of execution (OC-12).
+    let ordinal = unsafe { core::ptr::read_volatile(WINDOW.0.get()) };
+    if ordinal == 0 {
+        return;
+    }
+    // SAFETY: as above.
+    unsafe { core::ptr::write_volatile(WINDOW.0.get(), 0) };
+    boundary(1, ordinal);
+    boundary(2, 0);
+}
+
 /// TOR-MON-263; with an ordinal, between the boundary's calls (TOR-MON-307).
 fn run_test(id: &str, ordinal: Option<u64>) {
     let Some(test) = TESTS.iter().find(|t| t.id == id) else {
@@ -276,13 +319,10 @@ fn run_test(id: &str, ordinal: Option<u64>) {
         o.raw("}");
     });
     if let Some(ordinal) = ordinal {
-        monarch_test_boundary(0, ordinal);
+        open_window(ordinal);
     }
     (test.run)();
-    if let Some(ordinal) = ordinal {
-        monarch_test_boundary(1, ordinal);
-        monarch_test_boundary(2, 0);
-    }
+    close_window();
     end_line("returned");
 }
 

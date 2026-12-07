@@ -15,8 +15,10 @@
 //!   SHA-256 digest and length;
 //! - `seal`: the SHA-256 digest of the manifest with `seal` empty.
 //!
-//! Monarch does not read the files: it states which bytes were there when
-//! the run ended, bound to the run and to its results.
+//! Monarch does not interpret the files: it states which bytes were there
+//! when the run ended, bound to the run and to its results. Every other
+//! entry is to be a regular file; any other kind makes writing the manifest
+//! fail (TOR-MON-308, 109).
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -54,6 +56,27 @@ fn hex(bytes: &[u8]) -> String {
         .collect()
 }
 
+/// The length and SHA-256 digest of the regular file at `path`, read in
+/// pieces (TOR-MON-308). The file is opened without following a link and
+/// without waiting, then checked to be a regular file, so that a named pipe
+/// or device put in its place is reported, not waited on. An error starts
+/// with what follows the file's name in a message.
+fn digest(path: &Path) -> Result<(u64, String), String> {
+    let mut options = std::fs::File::options();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let mut file = options.open(path).map_err(|e| format!(": {e}"))?;
+    let meta = file.metadata().map_err(|e| format!(": {e}"))?;
+    if !meta.is_file() {
+        return Err(" is not a regular file".to_owned());
+    }
+    crate::ident::digest_stream(&mut file).map_err(|e| format!(": {e}"))
+}
+
 /// Writes the manifest into `file`, the manifest output opened (and
 /// emptied) with the other outputs before the run (TOR-MON-308).
 pub(crate) fn write(
@@ -78,11 +101,11 @@ pub(crate) fn write(
         if !kind.is_file() {
             return Err(format!("{name} is not a regular file"));
         }
-        let bytes = std::fs::read(entry.path()).map_err(|e| format!("{name}: {e}"))?;
+        let (bytes, sha256) = digest(&entry.path()).map_err(|e| format!("{name}{e}"))?;
         files.push(File {
             name,
-            sha256: hex(&bytes),
-            bytes: bytes.len() as u64,
+            sha256,
+            bytes,
         });
     }
     files.sort_by(|a, b| a.name.as_bytes().cmp(b.name.as_bytes()));
@@ -115,7 +138,9 @@ pub(crate) fn write(
 /// the one opened at either check (replaced or removed during the run, or
 /// while the manifest was being written) makes publication fail, and the
 /// replacement is never written to. A replacement undone before both
-/// checks is not seen, and does not change what is published.
+/// checks is not seen, and does not change what is published. The file at
+/// the path is identified without opening it, so a named pipe put there is
+/// not waited on.
 ///
 /// `during` runs after the text is written and synced and before the final
 /// check: it does nothing in a run, and lets a verification case replace
@@ -129,9 +154,7 @@ pub fn publish(
 ) -> Result<(), String> {
     let opened = crate::ident::file_id(file).map_err(|e| e.to_string())?;
     let still_there = || -> Result<(), String> {
-        let current = std::fs::File::open(dir.join(NAME))
-            .and_then(|f| crate::ident::file_id(&f))
-            .map_err(|e| format!("{NAME}: {e}"))?;
+        let current = crate::ident::path_id(&dir.join(NAME)).map_err(|e| format!("{NAME}: {e}"))?;
         if opened.is_none() || opened != current {
             return Err(format!(
                 "{NAME} is no longer the file opened when the run started; the manifest was not published"
