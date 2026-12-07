@@ -262,7 +262,7 @@ fn check_signature(func: &ItemFn, generic_allowed: bool, errs: &mut Errors) {
     if let Some(a) = &sig.asyncness {
         errs.push(a.span(), msg("an async function"));
     }
-    if let Some(u) = &sig.unsafety {
+    if let syn::Safety::Unsafe(u) = &sig.safety {
         errs.push(u.span(), msg("an unsafe function"));
     }
     let generic = !sig.generics.params.is_empty() || sig.generics.where_clause.is_some();
