@@ -73,8 +73,10 @@ pub fn record_check(
 }
 
 /// Ends the test after a failed `verify!`. There is no unwinding on the
-/// target, so `Fixture::tear_down` does not run (OC-11).
+/// target, so `Fixture::tear_down` does not run (OC-11). Under `run-at` the
+/// test's window is closed first, as when it returns (TOR-MON-307).
 pub fn verify_failed() -> ! {
+    crate::close_window();
     crate::end_line("verify_failed");
     crate::end()
 }

@@ -508,6 +508,20 @@ one fails, an existing output emptied before it stays empty, as its
 contents cannot be restored (DO-330 assessment §4).
 
 <!-- requirements 29 -->
+
+## 30. Evidence of a run on a target (§10.3.1.b, §10.3.1.g)
+
+A tool that observes the target from outside, such as a trace plugin of
+an emulator, records what it sees of each start of the target. With
+`--evidence` Monarch gives that record what it needs to be tied to the
+run: one identifier for the run, an ordinal for each test, the same
+ordinal passed to the target, which marks the test's beginning and end in
+its own execution, and a sealed manifest of what the run left in the
+directory. Monarch does not interpret what the observer writes. Appendix D
+defines the manifest; this section's requirements define the boundary
+function only by its name and its two arguments.
+
+<!-- requirements 30 -->
 ## Appendix A — Schema `monarch-result/1`
 
 Each line of the results file is one JSON object. The `record` field
@@ -536,6 +550,7 @@ meaning. Enumerated values are lower case with `_` as word separator.
 | `github` | object | Present only on GitHub Actions: `repository`, `workflow`, `run_id`, `run_attempt`, `ref`, `sha`, `actor` (TOR-MON-166) |
 | `execution` | object | `kind`: `"host"` (TOR-MON-284), or `"target"` with `runner` (the command as given), `target` (triple), and `host_executable` (`path`, `sha256`) (TOR-MON-282). Monarch writes it in every header; the schema accepts a header without it, written before it was added |
 | `coverage_profiles` | object | Present only with `--coverage-profiles`: `directory` (string), the absolute path of the coverage directory on the computer that ran the tests (TOR-MON-300) |
+| `invocation` | string | Present only with `--evidence`: the run's identifier, 32 hexadecimal digits (TOR-MON-305) |
 
 **input**: `role` (`"requirements"` \| `"test_cases"` \| `"couplings"` \|
 `"dispositions"` \| `"artifact"`), `path` (string), `bytes` (integer),
@@ -567,6 +582,7 @@ meaning. Enumerated values are lower case with `_` as word separator.
 | `stderr` | stream | |
 | `disposition` | disposition | Present when TOR-MON-153 applies |
 | `coverage_profile` | coverage profile | Present only with `--coverage-profiles` (TOR-MON-294) |
+| `ordinal` | integer | Present only with `--evidence`: the test's place in the run, from 1 to 4294967295 (TOR-MON-306) |
 
 **check**
 
@@ -704,3 +720,21 @@ common CI systems (Maven Surefire, Jenkins, GitLab).
 `failures` counts status `fail`; `errors` counts `panic`, `timeout`,
 and `crash`; `skipped` counts registered tests not executed; `tests`
 counts every registered test.
+
+## Appendix D — Schema `monarch-evidence/1`
+
+The evidence manifest, `monarch-evidence.json` in the directory
+`--evidence` names (TOR-MON-308), is one JSON object. Field order
+carries no meaning.
+
+| Field | Type | Notes |
+|---|---|---|
+| `schema` | `"monarch-evidence/1"` | |
+| `invocation` | string | The run's identifier, 32 lowercase hexadecimal digits, as in the results header (TOR-MON-305) |
+| `results_sha256` | string or null | SHA-256 of the results file, 64 lowercase hexadecimal digits; null when the run wrote none |
+| `tests` | array of objects | One per executed test, in the order of their ordinals: `ordinal`, an integer from 1 to 4294967295 (TOR-MON-306), and `id`, the test's identity |
+| `files` | array of objects | One per other regular file in the directory, ordered by name, byte by byte: `name`, the file's name; `sha256`, 64 lowercase hexadecimal digits; and `bytes`, its length |
+| `seal` | string | SHA-256 of the manifest as written with this field's value the empty string, 64 lowercase hexadecimal digits |
+
+`schema/monarch-evidence-1.schema.json` is the machine-readable form
+(TOR-MON-308).

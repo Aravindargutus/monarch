@@ -1,4 +1,5 @@
-//! Command-line options (TOR §9, §10, §12, §13, §15, §20, §24, §28).
+//! Command-line options (TOR §5, §7, §8, §9, §10, §12, §13, §15, §16, §17,
+//! §19, §20, §24, §26, §28, §30).
 
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -28,6 +29,7 @@ pub(crate) struct Options {
     pub jobs: Option<usize>,
     pub target_image: Option<PathBuf>,
     pub target_runner: Option<String>,
+    pub evidence: Option<PathBuf>,
     pub target_boot_timeout_ms: Option<u64>,
     pub coverage_profiles: Option<PathBuf>,
     pub list: bool,
@@ -41,7 +43,7 @@ pub(crate) struct Options {
 /// Selection options may repeat; each value adds to the set (TOR-MON-104).
 const REPEATABLE: [&str; 4] = ["--filter", "--skip", "--tag", "--skip-tag"];
 
-const VALUE_OPTIONS: [&str; 24] = [
+const VALUE_OPTIONS: [&str; 25] = [
     "--format",
     "--color",
     "--test-threads",
@@ -64,6 +66,7 @@ const VALUE_OPTIONS: [&str; 24] = [
     "--default-timeout-ms",
     "--target-image",
     "--target-runner",
+    "--evidence",
     "--target-boot-timeout-ms",
     "--coverage-profiles",
 ];
@@ -130,6 +133,14 @@ Execution on a target (the tests come from the target image):
                                 channel on its stdin and stdout; {image} is replaced by
                                 the image path; split at spaces, without a shell
   --target-boot-timeout-ms <MS> Time for the target to start (1 to 3600000; default 10000)
+  --evidence <DIR>              Existing directory for what the runner records of each
+                                start. In the runner command {evidence} is replaced by
+                                DIR, {invocation} by this run's identifier and {ordinal}
+                                by the test's place in the run from 1 (0 when listing).
+                                The target is told its ordinal, and after the run
+                                Monarch writes DIR/monarch-evidence.json: the
+                                identifier, each ordinal's test, and the SHA-256 digest
+                                of the results file and of every file in DIR
 
 Compatibility with cargo test and cargo-nextest:
   PATTERN                       A plain argument is a --filter pattern
@@ -243,6 +254,7 @@ pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Options,
             "--artifacts" => opts.artifacts = Some(PathBuf::from(value)),
             "--target-image" => opts.target_image = Some(PathBuf::from(value)),
             "--target-runner" => opts.target_runner = Some(value),
+            "--evidence" => opts.evidence = Some(PathBuf::from(value)),
             "--coverage-profiles" => opts.coverage_profiles = Some(PathBuf::from(value)),
             "--target-boot-timeout-ms" => match value.parse::<u64>() {
                 Ok(ms) if (1..=TIMEOUT_MAX_MS).contains(&ms) => {

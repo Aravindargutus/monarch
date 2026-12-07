@@ -51,6 +51,8 @@ pub(crate) struct Target {
     /// The identity of the image file read (TOR-MON-259).
     pub image_id: ident::FileId,
     boot_timeout_ms: u64,
+    /// With `--evidence`: the directory, and this run's identifier.
+    pub evidence: Option<(PathBuf, String)>,
 }
 
 impl Drop for Target {
@@ -74,6 +76,12 @@ impl Drop for Target {
 /// for every start of the runner.
 pub(crate) fn config(opts: &Options) -> Result<Option<(Target, Executable)>, Vec<String>> {
     let (command, image) = match (&opts.target_runner, &opts.target_image) {
+        (None, None) if opts.evidence.is_some() => {
+            return Err(vec![
+                "--evidence requires --target-runner: it records starts of a target (TOR-MON-309)"
+                    .to_owned(),
+            ]);
+        }
         (None, None) => return Ok(None),
         (Some(_), None) => {
             return Err(vec![
@@ -111,6 +119,14 @@ pub(crate) fn config(opts: &Options) -> Result<Option<(Target, Executable)>, Vec
                 .to_owned(),
         );
     }
+    if let Some(dir) = &opts.evidence
+        && !dir.is_dir()
+    {
+        errors.push(format!(
+            "the --evidence directory {} does not exist or is not a directory (TOR-MON-309)",
+            dir.display()
+        ));
+    }
     if !errors.is_empty() {
         return Err(errors);
     }
@@ -125,6 +141,7 @@ pub(crate) fn config(opts: &Options) -> Result<Option<(Target, Executable)>, Vec
             boot_timeout_ms: opts
                 .target_boot_timeout_ms
                 .unwrap_or(DEFAULT_BOOT_TIMEOUT_MS),
+            evidence: opts.evidence.clone().map(|dir| (dir, ident::invocation())),
         },
         identity,
     )))
@@ -414,10 +431,41 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// The runner command's word `word` with each placeholder replaced by its
+/// value, in one pass: a value that itself contains a placeholder's text
+/// (a directory named `{ordinal}`) is passed on as it is (TOR-MON-305).
+fn expand(word: &str, values: &[(&str, String)]) -> String {
+    let mut out = String::with_capacity(word.len());
+    let mut rest = word;
+    'scan: while !rest.is_empty() {
+        for (key, value) in values {
+            if let Some(after) = rest.strip_prefix(key) {
+                out.push_str(value);
+                rest = after;
+                continue 'scan;
+            }
+        }
+        let c = rest.chars().next().expect("not empty");
+        out.push(c);
+        rest = &rest[c.len_utf8()..];
+    }
+    out
+}
+
 /// Starts the runner process, the event that starts a test (TOR-MON-041).
-pub(crate) fn launch(target: &Target) -> Result<Session, String> {
+///
+/// `ordinal` is the place in the run of the test this start is for, from 1,
+/// or 0 for the start that lists the tests. With `--evidence` the runner
+/// command also receives it, the directory and the run's identifier.
+pub(crate) fn launch(target: &Target, ordinal: u64) -> Result<Session, String> {
     let staged = target.staged.display().to_string();
-    let mut words = target.words.iter().map(|w| w.replace("{image}", &staged));
+    let mut values = vec![("{image}", staged)];
+    if let Some((dir, invocation)) = &target.evidence {
+        values.push(("{evidence}", dir.display().to_string()));
+        values.push(("{invocation}", invocation.clone()));
+        values.push(("{ordinal}", ordinal.to_string()));
+    }
+    let mut words = target.words.iter().map(|w| expand(w, &values));
     let program = words.next().expect("checked non-empty");
     let mut command = Command::new(&program);
     command
@@ -922,7 +970,7 @@ fn check_error(c: &CheckEntry) -> Option<String> {
 /// lists them. The process ends after one run, so the tests are leaked.
 pub(crate) fn list(target: &Target) -> Result<(Ready, Vec<&'static TestDef>), Vec<String>> {
     let fail = |m: String| vec![format!("{m} (TOR-MON-273)")];
-    let mut session = launch(target).map_err(fail)?;
+    let mut session = launch(target, 0).map_err(fail)?;
     let ready = match session.ready(target, None) {
         Ok(r) => r,
         Err(e) => {
@@ -1003,8 +1051,14 @@ pub(crate) fn list(target: &Target) -> Result<(Ready, Vec<&'static TestDef>), Ve
 }
 
 /// TOR-MON-269: the command that runs `test`.
-pub(crate) fn run_command(test: &TestDef) -> String {
-    format!("run {}", test.id)
+///
+/// With `ordinal`, the command that also tells the target the test's place
+/// in the run, which it passes to its observation boundary.
+pub(crate) fn run_command(test: &TestDef, ordinal: Option<u64>) -> String {
+    match ordinal {
+        Some(n) => format!("run-at {n} {}", test.id),
+        None => format!("run {}", test.id),
+    }
 }
 
 /// How a test executed on the target ended.
@@ -1023,10 +1077,12 @@ pub(crate) fn execute(
     test: &TestDef,
     timeout_ms: u64,
     listed: &Ready,
+    ordinal: u64,
 ) -> Result<Execution, String> {
     let started = session.ready(target, Some(listed)).and_then(|_| {
         let deadline = Instant::now() + Duration::from_millis(target.boot_timeout_ms);
-        session.send(&run_command(test), deadline)?;
+        let ordinal = target.evidence.as_ref().map(|_| ordinal);
+        session.send(&run_command(test, ordinal), deadline)?;
         match session.next(deadline) {
             Event::Line(at, Line::Protocol(m)) => match *m {
                 Message::Start(id) if id == test.id => Ok(at),

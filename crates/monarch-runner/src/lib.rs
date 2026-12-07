@@ -2,6 +2,8 @@ mod child;
 mod cli;
 mod clock;
 mod dispositions;
+#[doc(hidden)]
+pub mod evidence;
 mod exec;
 pub mod fixture;
 mod groups;

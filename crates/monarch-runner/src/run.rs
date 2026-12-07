@@ -104,6 +104,8 @@ struct Plan {
     dispositions: BTreeMap<String, Disposition>,
     results: Option<(PathBuf, JsonLines)>,
     junit: Option<(PathBuf, File)>,
+    /// TOR-MON-308: the evidence manifest, opened with the other outputs.
+    evidence: Option<File>,
     executable: Executable,
     inputs: Vec<Input>,
     revision: crate::types::Revision,
@@ -324,8 +326,19 @@ fn plan(
                 test.id
             ));
         }
-        for test in &selected {
-            let length = target::run_command(test).len();
+        // TOR-MON-306: an ordinal is at most 4294967295.
+        if opts.evidence.is_some() && selected.len() as u64 > u64::from(u32::MAX) {
+            errors.push(format!(
+                "{} tests are selected; with --evidence a run has at most {} (TOR-MON-306)",
+                selected.len(),
+                u32::MAX
+            ));
+        }
+        for (n, test) in selected.iter().enumerate() {
+            // The command as it will be sent: with --evidence, with the
+            // test's own ordinal (TOR-MON-269).
+            let ordinal = opts.evidence.as_ref().map(|_| n as u64 + 1);
+            let length = target::run_command(test, ordinal).len();
             if length > ready.command_max {
                 errors.push(format!(
                     "the command to run test {} is {length} bytes; the target accepts at most {} (TOR-MON-269)",
@@ -342,7 +355,18 @@ fn plan(
         });
     }
 
-    let outputs = [("--results", &opts.results), ("--junit", &opts.junit)];
+    // TOR-MON-308: the evidence manifest is an output like the others, so
+    // it is checked against them and the inputs, and opened, before any
+    // test runs (it must never replace the results).
+    let manifest = opts
+        .evidence
+        .as_ref()
+        .map(|dir| dir.join(crate::evidence::NAME));
+    let outputs = [
+        ("--results", &opts.results),
+        ("--junit", &opts.junit),
+        ("the evidence manifest", &manifest),
+    ];
     errors.append(&mut aliases(opts, target.map(|(t, _, _)| t), &outputs));
     let coverage = opts
         .coverage_profiles
@@ -352,13 +376,26 @@ fn plan(
     if !errors.is_empty() {
         return Err(errors);
     }
-    if let (Some(r), Some(j)) = (&opts.results, &opts.junit)
-        && same_file(r, j)
-    {
-        return Err(vec![format!(
-            "--results and --junit name the same file {} (TOR-MON-258)",
-            r.display()
-        )]);
+    // TOR-MON-258, 310: no two outputs are one file, by any path or link,
+    // each pair checked before any output is opened. Where files have no
+    // identity, this check by path is the only one.
+    let named: Vec<(&str, &PathBuf)> = outputs
+        .iter()
+        .filter_map(|(option, path)| path.as_ref().map(|p| (*option, p)))
+        .collect();
+    let mut same = Vec::new();
+    for (k, (option, path)) in named.iter().enumerate() {
+        for (other, earlier) in &named[..k] {
+            if same_file(earlier, path) {
+                same.push(format!(
+                    "{other} and {option} name the same file {} (TOR-MON-258)",
+                    path.display()
+                ));
+            }
+        }
+    }
+    if !same.is_empty() {
+        return Err(same);
     }
 
     // TOR-MON-288, 289: created before any output is opened, so failing to
@@ -382,6 +419,7 @@ fn plan(
     for (path, requirement, what) in [
         (opts.results.as_ref(), "TOR-MON-104", "results file"),
         (opts.junit.as_ref(), "TOR-MON-177", "JUnit file"),
+        (manifest.as_ref(), "TOR-MON-308", "evidence manifest"),
     ] {
         let Some(path) = path else { continue };
         match open_output(path) {
@@ -397,16 +435,21 @@ fn plan(
             }
         }
     }
-    let names = [("--results", &opts.results), ("--junit", &opts.junit)];
+    // Labelled by position: two outputs can share a path, and each must be
+    // named for what it is (TOR-MON-258, 310).
+    let labels: Vec<&str> = [
+        ("--results", &opts.results),
+        ("--junit", &opts.junit),
+        ("the evidence manifest", &manifest),
+    ]
+    .into_iter()
+    .filter(|(_, o)| o.is_some())
+    .map(|(n, _)| n)
+    .collect();
     let handles: Vec<(&str, &Path, &File)> = opened
         .iter()
-        .map(|(p, f, _)| {
-            let option = names
-                .iter()
-                .find(|(_, o)| o.as_ref() == Some(p))
-                .map_or("an output", |(n, _)| *n);
-            (option, p.as_path(), f)
-        })
+        .zip(labels)
+        .map(|((p, f, _), option)| (option, p.as_path(), f))
         .collect();
     let mut errors = opened_aliases(&handles, &read);
     if let Some(dir) = &coverage {
@@ -432,13 +475,25 @@ fn plan(
             return Err(errors);
         }
     }
+    // By position, as the labels: the outputs were opened in this order.
     let mut results = None;
     let mut junit = None;
-    for (path, file, _) in opened {
-        if opts.results.as_ref() == Some(&path) && results.is_none() {
-            results = Some((path, JsonLines::new(file)));
-        } else {
-            junit = Some((path, file));
+    let mut evidence = None;
+    let kinds = [
+        opts.results.is_some(),
+        opts.junit.is_some(),
+        manifest.is_some(),
+    ];
+    let present = kinds
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| **p)
+        .map(|(k, _)| k);
+    for (k, (path, file, _)) in present.zip(opened) {
+        match k {
+            0 => results = Some((path, JsonLines::new(file))),
+            1 => junit = Some((path, file)),
+            _ => evidence = Some(file),
         }
     }
     Ok(Plan {
@@ -449,6 +504,7 @@ fn plan(
         dispositions,
         results,
         junit,
+        evidence,
         executable,
         inputs,
         revision,
@@ -564,23 +620,13 @@ fn path_aliases(
 /// created exclusively, which is then this run's; the links stay the
 /// caller's.
 fn open_output(path: &Path) -> io::Result<(File, Option<PathBuf>)> {
-    // as many steps as a Linux kernel follows before ELOOP
-    const LINK_STEPS: usize = 40;
     let exclusive = |p: &Path| File::options().write(true).create_new(true).open(p);
-    let mut at = path.to_path_buf();
-    for _ in 0..=LINK_STEPS {
+    for at in link_chain(path) {
         match exclusive(&at) {
             Ok(f) => return Ok((f, Some(at))),
             Err(e) if e.kind() != io::ErrorKind::AlreadyExists => return Err(e),
             Err(_) => {}
         }
-        let Ok(next) = std::fs::read_link(&at) else {
-            break;
-        };
-        at = match at.parent() {
-            Some(dir) if next.is_relative() => dir.join(next),
-            _ => next,
-        };
     }
     // Something is at the end: opened as it is, and not this run's.
     File::options()
@@ -927,7 +973,13 @@ fn opened_aliases(
 }
 
 /// Whether two paths name the same file, existing or not, through any
-/// symbolic or hard link.
+/// symbolic or hard link. Files that both exist are compared by identity;
+/// otherwise each path by the file it names or would create
+/// ([`destination`]), so a symbolic link whose destination does not exist
+/// yet counts as that destination. Names that one file system takes as one
+/// file but are spelled differently, such as names that differ only in case
+/// where case is ignored, are not seen here; the check of the opened files
+/// finds them.
 fn same_file(a: &Path, b: &Path) -> bool {
     #[cfg(unix)]
     {
@@ -936,19 +988,48 @@ fn same_file(a: &Path, b: &Path) -> bool {
             return x.dev() == y.dev() && x.ino() == y.ino();
         }
     }
-    let resolve = |p: &Path| {
-        p.canonicalize().unwrap_or_else(|_| {
-            let parent = p
-                .parent()
-                .filter(|d| !d.as_os_str().is_empty())
-                .unwrap_or(Path::new("."));
-            parent
-                .canonicalize()
-                .map(|d| d.join(p.file_name().unwrap_or_default()))
-                .unwrap_or_else(|_| p.to_path_buf())
+    destination(a) == destination(b)
+}
+
+/// How many symbolic links Monarch follows from an output's path to the
+/// file it opens or creates: as many as a Linux kernel follows in one
+/// lookup before it reports a loop.
+const LINK_STEPS: usize = 40;
+
+/// The paths met in following `path` one symbolic link at a time, as
+/// [`open_output`] follows it: `path`, then each link's destination, a
+/// relative one taken from the link's directory, ending at a path that is
+/// not a link, or after [`LINK_STEPS`] links.
+fn link_chain(path: &Path) -> impl Iterator<Item = PathBuf> {
+    std::iter::successors(Some(path.to_path_buf()), |at| {
+        let next = std::fs::read_link(at).ok()?;
+        Some(match at.parent() {
+            Some(dir) if next.is_relative() => dir.join(next),
+            _ => next,
         })
-    };
-    resolve(a) == resolve(b)
+    })
+    .take(LINK_STEPS + 1)
+}
+
+/// The complete resolved path of the file `path` names or, when there is
+/// none yet, of the file [`open_output`] would create for it: the first
+/// path on its [`link_chain`] that resolves, or else, where the chain ends,
+/// that path with its directory resolved.
+fn destination(path: &Path) -> PathBuf {
+    let mut end = path.to_path_buf();
+    for at in link_chain(path) {
+        if let Ok(resolved) = at.canonicalize() {
+            return resolved;
+        }
+        end = at;
+    }
+    let dir = end
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    dir.canonicalize()
+        .map(|d| d.join(end.file_name().unwrap_or_default()))
+        .unwrap_or(end)
 }
 
 fn owned(ids: &[&str]) -> Vec<String> {
@@ -1082,6 +1163,7 @@ fn record_of(
         stderr: e.stderr,
         disposition,
         coverage_profile,
+        ordinal: None,
     }
 }
 
@@ -1227,6 +1309,7 @@ pub(crate) fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
         dispositions,
         mut results,
         junit: junit_file,
+        evidence: evidence_file,
         executable,
         inputs,
         revision,
@@ -1293,6 +1376,10 @@ pub(crate) fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
                 .expect("checked UTF-8 (TOR-MON-300)")
                 .to_owned(),
         }),
+        invocation: target
+            .as_ref()
+            .and_then(|(t, _)| t.evidence.as_ref())
+            .map(|(_, id)| id.clone()),
     };
     if let Err(code) = write(&Record::Header(header.clone())) {
         let _ = std::fs::remove_dir_all(&scratch);
@@ -1349,7 +1436,7 @@ pub(crate) fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
                         let n = a.next;
                         a.next += 1;
                         let launched = match target {
-                            Some((t, _)) => target::launch(t).map(Launched::Target),
+                            Some((t, _)) => target::launch(t, n as u64 + 1).map(Launched::Target),
                             // TOR-MON-292: the test's directory exists
                             // before its process starts; failing to make it
                             // is failing to start the test (TOR-MON-048).
@@ -1389,9 +1476,10 @@ pub(crate) fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
                             test.id
                         )),
                         (Ok(Launched::Target(session)), Some((t, _)), Some(r)) => {
-                            target::execute(t, session, test, timeout_of(test), r).map_err(|e| {
-                                format!("{e}; no further test is started (TOR-MON-276)")
-                            })
+                            target::execute(t, session, test, timeout_of(test), r, n as u64 + 1)
+                                .map_err(|e| {
+                                    format!("{e}; no further test is started (TOR-MON-276)")
+                                })
                         }
                         (Ok(Launched::Host(l, made)), None, _) => {
                             exec::execute(l, test, timeout_of(test))
@@ -1463,7 +1551,8 @@ pub(crate) fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
                 if status != Status::Pass && disposition.is_none() {
                     unexplained += 1;
                 }
-                let test_record = record_of(test, timeout_of(test), execution, disposition);
+                let mut test_record = record_of(test, timeout_of(test), execution, disposition);
+                test_record.ordinal = opts.evidence.as_ref().map(|_| written as u64);
                 if junit_file.is_some() {
                     kept.insert(test.id, test_record.clone());
                 }
@@ -1570,6 +1659,28 @@ pub(crate) fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
             eprintln!(
                 "monarch: error: cannot write JUnit file {}: {e} (TOR-MON-109)",
                 path.display()
+            );
+            return RESULTS_WRITE_FAILURE;
+        }
+    }
+
+    // The evidence manifest, written after the results file is complete.
+    if let (Some((dir, invocation)), Some(mut file)) = (
+        target.as_ref().and_then(|(t, _)| t.evidence.as_ref()),
+        evidence_file,
+    ) {
+        let results_sha256 = results.as_ref().map(|(_, out)| out.sha256());
+        let tests: Vec<&str> = executed.iter().map(|(t, _)| t.id).collect();
+        if let Err(e) = crate::evidence::write(
+            dir,
+            &mut file,
+            invocation,
+            results_sha256.as_deref(),
+            &tests,
+        ) {
+            eprintln!(
+                "monarch: error: cannot write the evidence manifest in {}: {e}",
+                dir.display()
             );
             return RESULTS_WRITE_FAILURE;
         }

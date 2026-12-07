@@ -90,6 +90,14 @@ pub(crate) fn input_loaded(role: InputRole, path: &Path, loaded: &Loaded) -> Inp
 fn digest_read(path: &Path) -> io::Result<(u64, String, FileId)> {
     let mut file = std::fs::File::open(path)?;
     let id = file_id(&file)?;
+    let (bytes, hex) = digest_stream(&mut file)?;
+    Ok((bytes, hex, id))
+}
+
+/// Size in bytes and lowercase hexadecimal SHA-256 digest of what is read
+/// from `file` to its end, read in pieces, so that a file of any size is
+/// never held whole.
+pub(crate) fn digest_stream(file: &mut std::fs::File) -> io::Result<(u64, String)> {
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 64 * 1024];
     let mut bytes = 0u64;
@@ -106,7 +114,7 @@ fn digest_read(path: &Path) -> io::Result<(u64, String, FileId)> {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    Ok((bytes, hex, id))
+    Ok((bytes, hex))
 }
 
 pub(crate) fn executable() -> Result<Executable, String> {
@@ -289,6 +297,31 @@ pub(crate) fn revision() -> Revision {
             modified: None,
         },
     }
+}
+
+/// TOR-MON-305. This run's identifier: 32 hexadecimal digits that no other run of
+/// Monarch has, on this computer or another. It is issued once, when the
+/// run starts, from the time, the process and the operating system's
+/// per-process random hashing keys.
+pub(crate) fn invocation() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut hasher = Sha256::new();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    hasher.update(now.to_le_bytes());
+    hasher.update(std::process::id().to_le_bytes());
+    for _ in 0..4 {
+        let mut keyed = std::collections::hash_map::RandomState::new().build_hasher();
+        keyed.write_u128(now);
+        hasher.update(keyed.finish().to_le_bytes());
+    }
+    hasher
+        .finalize()
+        .iter()
+        .take(16)
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// TOR-MON-166.

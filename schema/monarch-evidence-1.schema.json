@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Aravindargutus/monarch/schema/monarch-evidence-1.schema.json",
+  "title": "monarch-evidence/1: the evidence manifest of a run on a target",
+  "description": "Machine-readable form of TOR Appendix D. The manifest a run with --evidence writes, monarch-evidence.json, validates against this schema (TOR-MON-308).",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "monarch-evidence/1"
+    },
+    "invocation": {
+      "description": "TOR-MON-305: the run's identifier, as in the results header",
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "results_sha256": {
+      "description": "The SHA-256 digest of the results file; null when the run wrote none",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/sha256"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tests": {
+      "description": "Each executed test, in the order of its ordinal (TOR-MON-306)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ordinal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "id": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "ordinal",
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "files": {
+      "description": "Every other regular file in the directory, ordered by name",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "not": {
+              "const": "monarch-evidence.json"
+            }
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "sha256",
+          "bytes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "seal": {
+      "description": "The SHA-256 digest of the manifest as written, with the value of seal the empty string",
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "required": [
+    "schema",
+    "invocation",
+    "results_sha256",
+    "tests",
+    "files",
+    "seal"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

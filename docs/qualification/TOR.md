@@ -1402,14 +1402,18 @@ Status: implemented
 
 ---
 
-TOR-MON-109: When writing to the results file or to the JUnit file
-fails, Monarch shall execute no further test and exit with status 3.
+TOR-MON-109: When writing to the results file, to the JUnit file or to
+the evidence manifest fails, Monarch shall execute no further test and
+exit with status 3.
+
+The evidence manifest is written once every test has ended
+(TOR-MON-308), so when writing it fails no test is left to execute.
 
 Rationale: A run whose results cannot be recorded produces no evidence.
 Status 3 distinguishes it from a failed test and from a configuration
 error, after which no test has run.
 Parent: SN-6
-Verification: test — exit/results_write_failure, exit/junit_write_failure
+Verification: test — exit/results_write_failure, exit/junit_write_failure, target/evidence_manifest_written_whole, target/evidence_manifest_regular_files_only
 Status: implemented
 
 ---
@@ -1419,8 +1423,9 @@ Status: implemented
 TOR-MON-110: For the same test binary, options, inputs, operator, and
 source revision, and tests whose own behaviour is deterministic, Monarch
 shall produce results files that are identical except for the UTC start
-and finish times, the duration fields, and the `file`, `bytes`, and
-`sha256` fields of each `coverage_profile`.
+and finish times, the duration fields, the `file`, `bytes`, and `sha256`
+fields of each `coverage_profile`, and the `invocation` identifier that
+a run with `--evidence` issues.
 
 A profile's file name carries the identifier of the process that wrote
 it, which differs from run to run, and its content may carry the
@@ -1428,7 +1433,7 @@ counters of code outside the test's own behaviour (TOR-MON-294, 295).
 
 Rationale: A reviewer must be able to reproduce a formal run.
 Parent: SN-8
-Verification: test — determinism/repeat_run_identical, determinism/repeat_run_identical_with_coverage_profiles, determinism/repeat_run_identical_with_collected_profiles
+Verification: test — determinism/repeat_run_identical, determinism/repeat_run_identical_with_coverage_profiles, determinism/repeat_run_identical_with_collected_profiles, target/evidence_repeat_run_identical
 Status: implemented
 
 ---
@@ -2550,9 +2555,22 @@ Status: implemented
 TOR-MON-258: Monarch shall report a configuration error when `--results`
 and `--junit` name the same file.
 
+Two paths name the same file through any symbolic or hard link. The
+outputs are compared before any of them is opened, a symbolic link by
+the file it would create even when that file does not exist yet, so a
+run refused for this creates nothing. Monarch follows a chain of links
+one link at a time, at most 40 links as a Linux kernel does, both to
+compare the outputs and to create them; through a longer chain no
+output is created, and the run is refused when the output is opened
+(TOR-MON-104). Names that one file system takes
+as one file but that are spelled differently, such as names that
+differ only in case where case is ignored, are found only once the
+outputs are open: the run is refused then, and what it created is
+removed.
+
 Rationale: One file would overwrite the other, destroying the results.
 Parent: SN-26
-Verification: test — cli/same_output_path
+Verification: test — cli/same_output_path, cli/same_output_path_link_steps, target/evidence_manifest_collisions
 Status: implemented
 
 ---
@@ -2723,15 +2741,16 @@ Status: implemented
 ---
 
 TOR-MON-269: Monarch shall report a configuration error when the command
-`run` and the identity of a selected test is longer, in bytes, than the
-longest command the target's ready line states.
+that runs a selected test is longer, in bytes, than the longest command
+the target's ready line states: `run` and the test's identity, or, with
+`--evidence`, `run-at`, the test's own ordinal and its identity.
 
 Rationale: The agent has no allocator and reads a command into a fixed
 buffer. Checking the length before any test runs turns a test the target
 cannot be asked to run into a configuration error instead of a failed
 test environment.
 Parent: SN-27
-Verification: test — target/ready_line, target/command_longer_than_target_accepts
+Verification: test — target/ready_line, target/command_longer_than_target_accepts, target/evidence_command_length
 Status: implemented
 
 ---
@@ -2808,12 +2827,13 @@ Status: implemented
 
 TOR-MON-274: When `--target-runner` is given, Monarch shall execute each
 selected test by starting the runner command once for that test and
-sending `run` with the test's identity.
+sending `run` with the test's identity, or, with `--evidence`, `run-at`
+with the test's ordinal and identity (TOR-MON-306).
 
 Rationale: One start per test isolates tests from each other on the
 target, as a process does on the host.
 Parent: SN-27
-Verification: test — target/one_start_per_test
+Verification: test — target/one_start_per_test, target/evidence_commands
 Status: implemented
 
 ---
@@ -3487,6 +3507,151 @@ Status: implemented
 
 ---
 
+
+## 30. Evidence of a run on a target (§10.3.1.b, §10.3.1.g)
+
+A tool that observes the target from outside, such as a trace plugin of
+an emulator, records what it sees of each start of the target. With
+`--evidence` Monarch gives that record what it needs to be tied to the
+run: one identifier for the run, an ordinal for each test, the same
+ordinal passed to the target, which marks the test's beginning and end in
+its own execution, and a sealed manifest of what the run left in the
+directory. Monarch does not interpret what the observer writes. Appendix D
+defines the manifest; this section's requirements define the boundary
+function only by its name and its two arguments.
+
+TOR-MON-305: When `--evidence` names a directory, Monarch shall issue
+one identifier of 32 hexadecimal digits for the run, record it in the
+results header as `invocation`, and replace `{evidence}` by the
+directory, `{invocation}` by the identifier and `{ordinal}` by the
+ordinal of the test the start is for, or by 0 for the start that lists
+the tests, in the runner command of every start of the target, in one
+pass over the command as given, so that a value containing the text of a
+placeholder is passed on as it is.
+
+Rationale: A tool that observes the target, such as an emulator's trace
+plugin, records one output for each start. The identifier and the
+ordinal let the runner command name that output and label it with the
+run it belongs to. The identifier is issued by Monarch for each run, so
+two runs of the same tests on the same image are told apart.
+Parent: SN-27
+Verification: test — target/evidence_run, target/evidence_repeat_run_identical, target/evidence_commands, target/evidence_literal_placeholders
+Status: implemented
+
+---
+
+TOR-MON-306: When `--evidence` names a directory, Monarch shall give
+each executed test an ordinal, its place in the run counted from 1 and
+at most 4294967295, record it in the test's record as `ordinal`, and
+start the test with the command `run-at`, the ordinal and the test's
+identity.
+
+A run that selects more than 4294967295 tests with `--evidence` is a
+configuration error: its later tests would have no ordinal.
+
+Rationale: The ordinal is the one name for a test that the target can
+pass on in a register, and that the results, the manifest and an
+observation of the target all carry.
+Parent: SN-27
+Verification: test — target/evidence_run, target/boundary_calls, target/evidence_commands, target/evidence_command_length
+Status: implemented
+
+---
+
+TOR-MON-307: On the command `run-at`, an ordinal and a test identity,
+the agent shall call its function `monarch_test_boundary` with 0 and the
+ordinal before it calls the test, and, when the test returns or a failed
+`verify!` ends it, with 1 and the ordinal and then with 2 and 0, before
+it writes the line that ends the test; on the command `run` it calls the
+function at no time; and for an ordinal that is not a decimal number
+from 1 to 4294967295 without a sign or a leading zero it reports an
+error and starts no test.
+
+Rationale: The calls mark, in the target's own execution, where the test
+begins and ends and where the start of the target ends, for a tool that
+observes that execution from outside. A test that the agent ends itself,
+by its return or by a failed `verify!`, closes its window. A test that
+panics or crashes leaves its window open, and the observer sees that it
+did not end.
+Parent: SN-27
+Verification: test — target/boundary_calls, target/run_at_malformed, target/run_at_largest_ordinal
+Status: implemented
+
+---
+
+TOR-MON-308: After a run with `--evidence`, once the results file is
+complete, Monarch shall write `monarch-evidence.json` in the directory,
+one JSON object of schema `monarch-evidence/1`, defined in Appendix D,
+that validates against the JSON Schema
+`schema/monarch-evidence-1.schema.json`, holding `schema`, the text
+`monarch-evidence/1`; `invocation`, the run's identifier;
+`results_sha256`, the SHA-256 digest of the results file, or null when
+none was written; `tests`, the ordinal and identity of each executed
+test in order; `files`, the name, SHA-256 digest and length in bytes of
+every other file in the directory, ordered by name; and `seal`, the
+SHA-256 digest of the object written with `seal` empty.
+
+Every other entry in the directory is to be a regular file. An entry
+of another kind (a directory, a symbolic link, a named pipe, a
+device) makes writing the manifest fail (TOR-MON-109), and the
+manifest is left empty: Monarch does not follow the link, descend
+into the directory, or read from the pipe or the device.
+
+Rationale: The manifest states which bytes the run left in the directory
+and binds them to the run's identifier, its tests and its results file,
+so results of one run cannot be paired with the observations of another.
+The seal detects a manifest changed afterwards; it does not authenticate
+who wrote it. The JSON Schema lets a reviewer validate a manifest with
+any JSON Schema validator, independently of Monarch.
+Parent: SN-27
+Verification: test — target/evidence_run, target/evidence_manifest_schema, target/evidence_manifest_regular_files_only
+Status: implemented
+
+---
+
+TOR-MON-309: Monarch shall report a configuration error when
+`--evidence` is given without `--target-runner`, or names a path that is
+not an existing directory.
+
+Rationale: The directory holds what was put there for the run, such as a
+trace plan, so Monarch does not create it; without a target there are no
+starts to record.
+Parent: SN-27
+Verification: test — target/evidence_needs_a_target_and_a_directory
+Status: implemented
+
+---
+
+TOR-MON-310: When `--evidence` names a directory, Monarch shall treat
+its `monarch-evidence.json` as an output, checked against the other
+outputs and the inputs and opened with them before any test starts, so
+that a run whose manifest would be the same file as an output or an
+input, by any path or link, is refused as TOR-MON-258 and TOR-MON-259
+refuse it, and publish the manifest at the end of the run through that
+file, publication being complete only when the manifest has been written
+as the file's whole contents and synced to storage and the file at that
+path is then still that file.
+
+Opening the manifest empties it when the run starts, as with every
+output. A run that ends before writing the manifest leaves it empty.
+What is checked is the file at the path when the run ends and when
+the manifest has been written and synced. When either is not the file
+opened at the start (it was replaced or removed, during the run or
+while the manifest was being written), Monarch writes nothing to the
+replacement, leaves it as it is, and reports a failure (TOR-MON-109).
+A replacement
+that was undone before both checks is not seen; it does not change
+what the published manifest is.
+
+Rationale: The manifest is written last. Written to the results file, a
+JUnit file or an input, it would replace them after the run; refused at
+the start, nothing is changed.
+Parent: SN-27
+Verification: test — target/evidence_manifest_collisions, target/evidence_manifest_written_whole, target/evidence_publication_complete
+Status: implemented
+
+---
+
 ## Appendix A — Schema `monarch-result/1`
 
 Each line of the results file is one JSON object. The `record` field
@@ -3515,6 +3680,7 @@ meaning. Enumerated values are lower case with `_` as word separator.
 | `github` | object | Present only on GitHub Actions: `repository`, `workflow`, `run_id`, `run_attempt`, `ref`, `sha`, `actor` (TOR-MON-166) |
 | `execution` | object | `kind`: `"host"` (TOR-MON-284), or `"target"` with `runner` (the command as given), `target` (triple), and `host_executable` (`path`, `sha256`) (TOR-MON-282). Monarch writes it in every header; the schema accepts a header without it, written before it was added |
 | `coverage_profiles` | object | Present only with `--coverage-profiles`: `directory` (string), the absolute path of the coverage directory on the computer that ran the tests (TOR-MON-300) |
+| `invocation` | string | Present only with `--evidence`: the run's identifier, 32 hexadecimal digits (TOR-MON-305) |
 
 **input**: `role` (`"requirements"` \| `"test_cases"` \| `"couplings"` \|
 `"dispositions"` \| `"artifact"`), `path` (string), `bytes` (integer),
@@ -3546,6 +3712,7 @@ meaning. Enumerated values are lower case with `_` as word separator.
 | `stderr` | stream | |
 | `disposition` | disposition | Present when TOR-MON-153 applies |
 | `coverage_profile` | coverage profile | Present only with `--coverage-profiles` (TOR-MON-294) |
+| `ordinal` | integer | Present only with `--evidence`: the test's place in the run, from 1 to 4294967295 (TOR-MON-306) |
 
 **check**
 
@@ -3683,3 +3850,21 @@ common CI systems (Maven Surefire, Jenkins, GitLab).
 `failures` counts status `fail`; `errors` counts `panic`, `timeout`,
 and `crash`; `skipped` counts registered tests not executed; `tests`
 counts every registered test.
+
+## Appendix D — Schema `monarch-evidence/1`
+
+The evidence manifest, `monarch-evidence.json` in the directory
+`--evidence` names (TOR-MON-308), is one JSON object. Field order
+carries no meaning.
+
+| Field | Type | Notes |
+|---|---|---|
+| `schema` | `"monarch-evidence/1"` | |
+| `invocation` | string | The run's identifier, 32 lowercase hexadecimal digits, as in the results header (TOR-MON-305) |
+| `results_sha256` | string or null | SHA-256 of the results file, 64 lowercase hexadecimal digits; null when the run wrote none |
+| `tests` | array of objects | One per executed test, in the order of their ordinals: `ordinal`, an integer from 1 to 4294967295 (TOR-MON-306), and `id`, the test's identity |
+| `files` | array of objects | One per other regular file in the directory, ordered by name, byte by byte: `name`, the file's name; `sha256`, 64 lowercase hexadecimal digits; and `bytes`, its length |
+| `seal` | string | SHA-256 of the manifest as written with this field's value the empty string, 64 lowercase hexadecimal digits |
+
+`schema/monarch-evidence-1.schema.json` is the machine-readable form
+(TOR-MON-308).
