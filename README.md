@@ -229,7 +229,7 @@ run the binary directly. `--help` lists them all.
 | Option | Purpose |
 |---|---|
 | `--results PATH` | Write the results file (JSON Lines, schema `monarch-result/1`). |
-| `--junit PATH` | Also write a JUnit XML view, which carries the results file's SHA-256. |
+| `--junit PATH` | Also write a JUnit XML view. When `--results` is also given, it carries the results file's SHA-256. |
 | `--requirements PATH`, `--test-cases PATH`, `--couplings PATH` | Identifier lists, one per line. Every cited identifier must be in the list, and each gets a coverage record. |
 | `--dispositions PATH` | Reviewers' explanations of failures (JSON Lines: test, explanation, reviewer, date, optional problem report). |
 | `--artifacts PATH` | A manifest of files the tests depend on. Each is recorded with its SHA-256. |
@@ -288,7 +288,7 @@ per-test coverage profile names and digests.
 
 **The JUnit XML file** (`--junit`) presents the same run for CI systems:
 failures, errors (panics, timeouts and crashes), each test's requirements as
-properties, and the results file's digest.
+properties, and, when `--results` is also given, the results file's digest.
 
 **The inventory** (`--inventory`) lists every registered test and its trace
 data without running anything, validated against
@@ -364,7 +364,7 @@ fn clamps_out_of_range() {
 }
 ```
 
-A package without a library target can put the `extern "C"` declaration
+A package without a library target can put the `unsafe extern "C"` block
 directly in the test file and omit the `my_crate` import. For a bare-metal
 build, compile the C source for the target as freestanding code and link it
 into the Monarch test image.
