@@ -491,7 +491,8 @@
                   "test_cases",
                   "couplings",
                   "dispositions",
-                  "artifact"
+                  "artifact",
+                  "trace_versions"
                 ]
               },
               "path": {
@@ -668,6 +669,31 @@
           "description": "TOR-MON-305: present only with --evidence",
           "type": "string",
           "pattern": "^[0-9a-f]{32}$"
+        },
+        "retries": {
+          "description": "TOR-MON-311: no test is executed more than once in a run",
+          "type": "integer",
+          "const": 0
+        },
+        "trace_versions": {
+          "description": "TOR-MON-313: present only with --trace-versions",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "case_versions",
+            "procedure_versions"
+          ],
+          "properties": {
+            "schema": {
+              "type": "string"
+            },
+            "case_versions": {
+              "$ref": "#/$defs/versions"
+            },
+            "procedure_versions": {
+              "$ref": "#/$defs/versions"
+            }
+          }
         },
         "coverage_profiles": {
           "description": "TOR-MON-300: present only with --coverage-profiles",
@@ -1021,6 +1047,16 @@
     "sha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "versions": {
+      "description": "TOR-MON-312: identifiers mapped to SHA-256 digests",
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/sha256"
+      }
     },
     "utc": {
       "type": "string",

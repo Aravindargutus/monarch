@@ -102,6 +102,8 @@ struct Plan {
     test_cases: Option<Vec<String>>,
     couplings: Option<Vec<String>>,
     dispositions: BTreeMap<String, Disposition>,
+    /// TOR-MON-313: the versions of the trace records, as read.
+    trace_versions: Option<crate::types::TraceVersions>,
     results: Option<(PathBuf, JsonLines)>,
     junit: Option<(PathBuf, File)>,
     /// TOR-MON-308: the evidence manifest, opened with the other outputs.
@@ -268,6 +270,22 @@ fn plan(
                 }
             }
         }
+    };
+
+    // TOR-MON-312 to 314: the versions of the trace records, read once and
+    // copied as given.
+    let trace_versions = match &opts.trace_versions {
+        None => None,
+        Some(path) => match crate::trace_versions::read(path) {
+            Ok((versions, file)) => {
+                loaded.push((InputRole::TraceVersions, path.clone(), file));
+                Some(versions)
+            }
+            Err(mut e) => {
+                errors.append(&mut e);
+                None
+            }
+        },
     };
 
     // TOR-MON-160, 161, 163, 283: identify the executable and every input file.
@@ -502,6 +520,7 @@ fn plan(
         test_cases,
         couplings,
         dispositions,
+        trace_versions,
         results,
         junit,
         evidence,
@@ -541,6 +560,7 @@ fn protected(
         ("--test-cases", &opts.test_cases),
         ("--couplings", &opts.couplings),
         ("--dispositions", &opts.dispositions),
+        ("--trace-versions", &opts.trace_versions),
     ] {
         if let Some(p) = path {
             inputs.push((format!("the {option} file"), p.clone(), None));
@@ -1307,6 +1327,7 @@ pub(crate) fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
         test_cases,
         couplings,
         dispositions,
+        trace_versions,
         mut results,
         junit: junit_file,
         evidence: evidence_file,
@@ -1380,6 +1401,9 @@ pub(crate) fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
             .as_ref()
             .and_then(|(t, _)| t.evidence.as_ref())
             .map(|(_, id)| id.clone()),
+        // TOR-MON-311: no test is executed more than once in a run.
+        retries: Some(0),
+        trace_versions,
     };
     if let Err(code) = write(&Record::Header(header.clone())) {
         let _ = std::fs::remove_dir_all(&scratch);

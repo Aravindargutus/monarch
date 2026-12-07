@@ -12,6 +12,7 @@ pub const FIXTURE: &str = env!("CARGO_BIN_EXE_fixture");
 pub const FORMAL: &str = env!("CARGO_BIN_EXE_fixture_formal");
 pub const EMPTY: &str = env!("CARGO_BIN_EXE_fixture_empty");
 pub const SPAWN: &str = env!("CARGO_BIN_EXE_fixture_spawn");
+pub const ONCE: &str = env!("CARGO_BIN_EXE_fixture_once");
 pub const FIXTURE_SOURCE: &str = include_str!("../../src/bin/fixture.rs");
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);

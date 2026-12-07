@@ -522,6 +522,17 @@ defines the manifest; this section's requirements define the boundary
 function only by its name and its two arguments.
 
 <!-- requirements 30 -->
+
+## 31. Versions of the trace records, and attempts (§10.3.1.c, §10.3.1.d, §10.3.1.e)
+
+A tool that reads trace data credits a result to the versions of the test
+cases and test procedures that held when the tests ran. Monarch does not
+read trace data. With `--trace-versions` it records in the header the
+versions such a tool computed when it prepared the run, as given, bound to
+the file they came from. Every header also records that the run retried no
+test, so that the one record of a test is known to be its only attempt.
+
+<!-- requirements 31 -->
 ## Appendix A — Schema `monarch-result/1`
 
 Each line of the results file is one JSON object. The `record` field
@@ -544,17 +555,19 @@ meaning. Enumerated values are lower case with `_` as word separator.
 | `started_utc` | string | RFC 3339, UTC, second precision |
 | `registered_tests` | integer | |
 | `executable` | object | `path`, `sha256` (TOR-MON-160); on a target run, the path of the target image given and the digest of the bytes every start of the runner received (TOR-MON-283) |
-| `inputs` | array of input | One per file given (TOR-MON-161); empty when none |
+| `inputs` | array of input | One per file given (TOR-MON-161, TOR-MON-313); empty when none |
 | `operator` | object | `name`, `source`: `"option"` \| `"github_actor"` \| `"os_user"` (TOR-MON-164) |
 | `revision` | object | `available` (boolean); when available, `commit` (string) and `modified` (boolean) (TOR-MON-165) |
 | `github` | object | Present only on GitHub Actions: `repository`, `workflow`, `run_id`, `run_attempt`, `ref`, `sha`, `actor` (TOR-MON-166) |
 | `execution` | object | `kind`: `"host"` (TOR-MON-284), or `"target"` with `runner` (the command as given), `target` (triple), and `host_executable` (`path`, `sha256`) (TOR-MON-282). Monarch writes it in every header; the schema accepts a header without it, written before it was added |
 | `coverage_profiles` | object | Present only with `--coverage-profiles`: `directory` (string), the absolute path of the coverage directory on the computer that ran the tests (TOR-MON-300) |
 | `invocation` | string | Present only with `--evidence`: the run's identifier, 32 hexadecimal digits (TOR-MON-305) |
+| `retries` | integer | 0: no test is executed more than once in a run (TOR-MON-311). Monarch writes it in every header; the schema accepts a header without it, written before it was added |
+| `trace_versions` | object | Present only with `--trace-versions`: `schema` (string, when the file gives it), and `case_versions` and `procedure_versions`, each an object mapping an identifier to a SHA-256 digest, 64 lowercase hexadecimal characters (TOR-MON-313) |
 
 **input**: `role` (`"requirements"` \| `"test_cases"` \| `"couplings"` \|
-`"dispositions"` \| `"artifact"`), `path` (string), `bytes` (integer),
-`sha256` (64 lowercase hexadecimal characters).
+`"dispositions"` \| `"artifact"` \| `"trace_versions"`), `path` (string),
+`bytes` (integer), `sha256` (64 lowercase hexadecimal characters).
 
 ### A.2 `test` (one per executed test)
 

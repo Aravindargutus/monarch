@@ -44,6 +44,7 @@ fn conforms(r: &Value) -> Result<(), String> {
                 "operator",
                 "revision",
                 "execution",
+                "retries",
             ],
             &["config_id", "environment", "github"],
         ),
@@ -140,6 +141,7 @@ fn conforms(r: &Value) -> Result<(), String> {
                     }
                     _ => false,
                 }
+                && r["retries"] == 0
         }
         "test" => {
             let stream_ok = |s: &Value| {
@@ -365,6 +367,12 @@ fn json_schema_validation() {
     let mut m = test.clone();
     m["ordinal"] = Value::from(4294967296u64);
     bad.push(m);
+    // A header stating a retry, or the count as text (TOR-MON-311).
+    for retries in [Value::from(1), Value::from("0")] {
+        let mut m = header.clone();
+        m["retries"] = retries;
+        bad.push(m);
+    }
     for m in &bad {
         assert!(!validator.is_valid(m), "schema accepted invalid record {m}");
     }

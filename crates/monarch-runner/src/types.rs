@@ -1,5 +1,7 @@
 //! Records of the `monarch-result/1` schema (TOR Appendix A).
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 pub use monarch_core::{CheckKind, TestMethod, TestType};
@@ -133,6 +135,25 @@ pub struct Header {
     /// the runner when the run starts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub invocation: Option<String>,
+    /// TOR-MON-311: 0, as no test is executed more than once in a run.
+    /// Monarch writes it in every header; it is absent only from a header
+    /// written before it was added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retries: Option<u32>,
+    /// TOR-MON-313: present only with `--trace-versions`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trace_versions: Option<TraceVersions>,
+}
+
+/// The versions of the trace records, as the file given to
+/// `--trace-versions` states them (TOR-MON-312, 313). Each maps an
+/// identifier to a SHA-256 digest; Monarch does not interpret them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TraceVersions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema: Option<String>,
+    pub case_versions: BTreeMap<String, String>,
+    pub procedure_versions: BTreeMap<String, String>,
 }
 
 /// Where the run's coverage profiles were written (TOR-MON-300).
@@ -215,6 +236,7 @@ pub enum InputRole {
     Couplings,
     Dispositions,
     Artifact,
+    TraceVersions,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -505,6 +527,8 @@ mod tests {
                     directory: "/w/profiles".into(),
                 }),
                 invocation: None,
+                retries: Some(0),
+                trace_versions: None,
             }),
             Record::Test(sample_test()),
             Record::Test(TestRecord {
